@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShopPay Verifier</string>
+    <string name="sms_settings_title">Native Android SMS Bridge</string>
+    <string name="grant_permissions">Grant SMS Permissions</string>
+    <string name="battery_unrestricted">Allow Background Run</string>
+    <string name="send_test_sms">Send Test SMS</string>
+</resources>

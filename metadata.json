@@ -1,0 +1,6 @@
+{
+  "name": "ShopPay Verifier",
+  "description": "Automated incoming bank SMS verification, balance sanitization, and Telegram receipt forwarding for retail shop staff.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
