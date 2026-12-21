@@ -296,10 +296,24 @@ object LocalDeviceStore {
         }
     }
 
-    fun loadPendingForwardedMessages(context: Context, ownerId: String = ""): List<ForwardedSmsRecord> =
-        loadForwardedMessages(context, ownerId)
-            .filter { it.status.equals("Pending", ignoreCase = true) }
-            .sortedBy { it.timestampMillis }
+    fun loadPendingForwardedMessages(context: Context, ownerId: String = ""): List<ForwardedSmsRecord> {
+        val primary = loadForwardedMessages(context, ownerId)
+        val merged = LinkedHashMap<String, ForwardedSmsRecord>()
+        for (rec in primary) {
+            if (rec.status.equals("Pending", ignoreCase = true)) {
+                merged[rec.id] = rec
+            }
+        }
+        // Also pick up any messages captured while ownerId was blank/default
+        if (ownerId.isNotBlank()) {
+            for (rec in loadForwardedMessages(context, "")) {
+                if (rec.status.equals("Pending", ignoreCase = true) && !merged.containsKey(rec.id)) {
+                    merged[rec.id] = rec
+                }
+            }
+        }
+        return merged.values.sortedBy { it.timestampMillis }
+    }
 
     @Synchronized
     fun upsertForwardedMessage(
@@ -327,7 +341,12 @@ object LocalDeviceStore {
         lastAttemptAtIso: String,
         incrementAttempts: Boolean = true
     ): ForwardedSmsRecord? {
-        val existing = loadForwardedMessages(context, ownerId).toMutableList()
+        val targetOwner = if (ownerId.isNotBlank() && loadForwardedMessages(context, ownerId).any { it.id == id }) {
+            ownerId
+        } else {
+            ""
+        }
+        val existing = loadForwardedMessages(context, targetOwner).toMutableList()
         val idx = existing.indexOfFirst { it.id == id }
         if (idx < 0) return null
         val prev = existing[idx]
@@ -338,7 +357,7 @@ object LocalDeviceStore {
             lastAttemptAtIso = lastAttemptAtIso
         )
         existing[idx] = updated
-        saveForwardedList(context, ownerId, existing)
+        saveForwardedList(context, targetOwner, existing)
         return updated
     }
 
@@ -347,18 +366,18 @@ object LocalDeviceStore {
         ownerId: String,
         list: List<ForwardedSmsRecord>
     ) {
-        // Never evict Pending messages unless total exceeds MAX_FORWARDED_HISTORY
+        // Never evict Pending messages — keep ALL pending messages until delivered!
+        // Only trim completed (Sent/Failed) history to MAX_FORWARDED_HISTORY.
         val pending = list.filter { it.status.equals("Pending", ignoreCase = true) }
             .sortedByDescending { it.timestampMillis }
         val nonPending = list.filterNot { it.status.equals("Pending", ignoreCase = true) }
             .sortedByDescending { it.timestampMillis }
-        val remainingSlots = (MAX_FORWARDED_HISTORY - pending.size).coerceAtLeast(0)
-        val trimmed = (pending + nonPending.take(remainingSlots))
-            .sortedByDescending { it.timestampMillis }
             .take(MAX_FORWARDED_HISTORY)
+        val combined = (pending + nonPending)
+            .sortedByDescending { it.timestampMillis }
 
         val arr = JSONArray()
-        for (rec in trimmed) {
+        for (rec in combined) {
             arr.put(
                 JSONObject()
                     .put("id", rec.id)

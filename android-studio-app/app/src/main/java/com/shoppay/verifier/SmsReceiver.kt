@@ -11,7 +11,7 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent == null) return
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        if (!BridgeConfig.isForwardingEnabled(context) || !BridgeConfig.isConfigured(context)) return
+        if (!BridgeConfig.isForwardingEnabled(context)) return
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return

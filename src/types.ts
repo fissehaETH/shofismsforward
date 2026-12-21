@@ -42,6 +42,7 @@ export interface DeliveryTargetResult {
 
 export interface TransactionLog {
   id: string;
+  clientMessageId?: string;
   bankSenderId: string;
   bankName: string;
   amount: number | null;

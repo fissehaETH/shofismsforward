@@ -16,6 +16,7 @@ import {
   deleteUserInSheet,
   getBankWhitelistFromSheet,
   getUserByEmailHashFromSheet,
+  getUserByIdFromSheet,
   listSalespeopleFromSheet,
   registerUserInSheet,
   syncBankWhitelistInSheet,
@@ -94,7 +95,70 @@ function extractBearerToken(req: Request): string {
   return '';
 }
 
-function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+async function restoreOwnerByIdFromSheet(userId: string): Promise<StoredOwnerAccount | null> {
+  const sheetLookup = await getUserByIdFromSheet(userId);
+  if (!sheetLookup.found || !sheetLookup.user) {
+    return null;
+  }
+  const sheetUser = sheetLookup.user;
+  const decryptedProfile = decryptJson<EncryptedOwnerProfilePayload>(sheetUser.encryptedProfile);
+  if (!decryptedProfile) {
+    return null;
+  }
+
+  const [sheetSalespeopleRes, sheetWhitelistRes] = await Promise.all([
+    listSalespeopleFromSheet(sheetUser.userId),
+    getBankWhitelistFromSheet(sheetUser.userId),
+  ]);
+  const restoredSalespeople = sheetSalespeopleRes.ok
+    ? sheetSalespeopleRes.salespeople
+        .filter((sp) => decryptJson<EncryptedSalespersonPayload>(sp.encryptedInfo) !== null)
+        .map((sp) => ({
+          id: sp.salespersonId,
+          encryptedInfo: sp.encryptedInfo,
+          isOnDuty: sp.isOnDuty,
+          createdAt: sp.createdAt,
+          updatedAt: sp.updatedAt,
+        }))
+    : [];
+
+  const restoredSettings = createDefaultOwnerSettings();
+  if (sheetWhitelistRes.ok && sheetWhitelistRes.encryptedWhitelist) {
+    const decodedWhitelist = decryptJson<{ bankWhitelist?: unknown }>(
+      sheetWhitelistRes.encryptedWhitelist
+    );
+    if (decodedWhitelist && Array.isArray(decodedWhitelist.bankWhitelist)) {
+      restoredSettings.bankWhitelist = decodedWhitelist.bankWhitelist
+        .map((item) => safeString(item, 40))
+        .filter(Boolean);
+    }
+  }
+
+  const restoredOwner: StoredOwnerAccount = {
+    userId: sheetUser.userId,
+    emailHash: sheetUser.emailHash,
+    passwordHash: sheetUser.passwordHash,
+    encryptedProfile: sheetUser.encryptedProfile,
+    createdAt: sheetUser.createdAt,
+    updatedAt: sheetUser.updatedAt,
+    settings: restoredSettings,
+    encryptedSalespeople: restoredSalespeople,
+    transactions: [],
+  };
+
+  updateDb((draft) => {
+    if (!findOwnerById(draft, restoredOwner.userId)) {
+      draft.owners.push(restoredOwner);
+    }
+  });
+  return findOwnerById(getDb(), restoredOwner.userId) || restoredOwner;
+}
+
+async function requireAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const token = extractBearerToken(req);
   if (!token) {
     res.status(401).json({ error: 'Authentication required' });
@@ -103,13 +167,23 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
   const userId = verifySessionToken(token);
   if (!userId) {
-    res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
+    res.status(401).json({ error: 'Unable to verify session token.' });
     return;
   }
 
-  const owner = findOwnerById(getDb(), userId);
+  let owner = findOwnerById(getDb(), userId);
   if (!owner) {
-    res.status(401).json({ error: 'Account not found. Please sign in again.' });
+    try {
+      owner = (await restoreOwnerByIdFromSheet(userId)) || undefined;
+    } catch {
+      // Fall through to 503 if Sheet lookup temporarily failed
+      res.status(503).json({ error: 'Temporarily unable to load account. Please retry.' });
+      return;
+    }
+  }
+
+  if (!owner) {
+    res.status(401).json({ error: 'Account not found.' });
     return;
   }
 
@@ -261,17 +335,79 @@ async function deliverToActiveSalespeople(
   };
 }
 
+function isTransientTelegramError(errorText?: string): boolean {
+  const text = (errorText || '').toLowerCase();
+  if (!text) return false;
+  // Permanent configuration or recipient errors should NOT trigger endless retries
+  if (
+    text.includes('not configured') ||
+    text.includes('format is invalid') ||
+    text.includes('chat id is missing') ||
+    text.includes('no salesperson currently assigned') ||
+    text.includes('chat not found') ||
+    text.includes('bot was blocked') ||
+    text.includes('user is deactivated') ||
+    text.includes('forbidden')
+  ) {
+    return false;
+  }
+  return (
+    text.includes('timeout') ||
+    text.includes('timed out') ||
+    text.includes('abort') ||
+    text.includes('network') ||
+    text.includes('fetch failed') ||
+    text.includes('econn') ||
+    text.includes('etimedout') ||
+    text.includes('enotfound') ||
+    text.includes('eai_again') ||
+    text.includes('socket') ||
+    text.includes('too many requests') ||
+    /http\s+(408|429|5\d{2})\b/.test(text)
+  );
+}
+
+interface SmsPipelineExecutionResult extends SimulateSmsResponse {
+  duplicate?: boolean;
+  transientTelegramFailure?: boolean;
+}
+
 async function handleSmsPipelineForOwner(
   ownerId: string,
   sender: string,
   message: string,
   timestampRaw: string,
   source: TransactionSource,
-  deviceTimeZone?: string
-): Promise<SimulateSmsResponse> {
+  deviceTimeZone?: string,
+  clientMessageId?: string
+): Promise<SmsPipelineExecutionResult> {
   const owner = findOwnerById(getDb(), ownerId);
   if (!owner) {
     throw new Error('Owner account not found');
+  }
+
+  const cleanClientMsgId = (clientMessageId || '').trim();
+  const existingTx = cleanClientMsgId
+    ? owner.transactions.find((tx) => tx.clientMessageId === cleanClientMsgId)
+    : undefined;
+
+  // Idempotency: if a retry arrives for an already Sent/Ignored SMS, skip Telegram delivery
+  if (existingTx && (existingTx.status === 'Sent' || existingTx.status === 'Ignored')) {
+    return {
+      transaction: existingTx,
+      duplicate: true,
+      transientTelegramFailure: false,
+      pipeline: {
+        whitelisted: existingTx.status === 'Sent',
+        creditApproved: existingTx.status === 'Sent',
+        balanceMasked: existingTx.balanceMasked,
+        extractedAmount: existingTx.amountFormatted,
+        extractedSender: existingTx.customerSender,
+        extractedRef: existingTx.referenceId,
+        telegramAttempted: existingTx.status === 'Sent',
+        telegramSuccess: existingTx.status === 'Sent',
+      },
+    };
   }
 
   const parsed = processIncomingSms(sender, message, {
@@ -286,10 +422,11 @@ async function handleSmsPipelineForOwner(
       : new Date().toISOString();
 
   const activeSalespeople = decryptSalespersonList(owner).filter((s) => s.isOnDuty);
-  const id = `tx_${crypto.randomBytes(6).toString('hex')}`;
+  const id = existingTx ? existingTx.id : `tx_${crypto.randomBytes(6).toString('hex')}`;
 
   const tempTx: TransactionLog = {
     id,
+    ...(cleanClientMsgId ? { clientMessageId: cleanClientMsgId } : {}),
     bankSenderId: parsed.bankSenderId,
     bankName: parsed.bankName,
     amount: parsed.amount,
@@ -317,6 +454,7 @@ async function handleSmsPipelineForOwner(
 
   let telegramAttempted = false;
   let telegramSuccess = false;
+  let transientTelegramFailure = false;
 
   if (!parsed.whitelisted || !parsed.creditApproved) {
     tempTx.status = 'Ignored';
@@ -339,11 +477,28 @@ async function handleSmsPipelineForOwner(
     tempTx.deliveryTargets = delivery.deliveryTargets;
     telegramAttempted = delivery.telegramAttempted;
     telegramSuccess = delivery.telegramSuccess;
+    if (
+      delivery.status === 'Failed' &&
+      delivery.telegramAttempted &&
+      delivery.deliveryTargets.length > 0 &&
+      delivery.deliveryTargets.every((t) => !t.ok && isTransientTelegramError(t.error))
+    ) {
+      transientTelegramFailure = true;
+    }
   }
 
   updateDb((draft) => {
     const targetOwner = findOwnerById(draft, ownerId);
     if (!targetOwner) return;
+    if (cleanClientMsgId) {
+      const existingIdx = targetOwner.transactions.findIndex(
+        (tx) => tx.clientMessageId === cleanClientMsgId
+      );
+      if (existingIdx >= 0) {
+        targetOwner.transactions[existingIdx] = tempTx;
+        return;
+      }
+    }
     targetOwner.transactions.unshift(tempTx);
     if (targetOwner.transactions.length > 250) {
       targetOwner.transactions = targetOwner.transactions.slice(0, 250);
@@ -352,6 +507,7 @@ async function handleSmsPipelineForOwner(
 
   return {
     transaction: tempTx,
+    transientTelegramFailure,
     pipeline: {
       whitelisted: parsed.whitelisted,
       creditApproved: parsed.creditApproved,
@@ -914,6 +1070,10 @@ async function startServer() {
       req.header('x-device-timezone') ?? body.deviceTimezone,
       80
     );
+    const clientMessageId = safeString(
+      body.clientMessageId ?? body.client_message_id ?? body.id,
+      120
+    );
 
     const result = await handleSmsPipelineForOwner(
       owner.userId,
@@ -921,8 +1081,16 @@ async function startServer() {
       message,
       timestamp,
       'Webhook',
-      deviceTimeZone
+      deviceTimeZone,
+      clientMessageId
     );
+    if (result.transientTelegramFailure) {
+      res.status(503).json({
+        ...result,
+        error: 'Temporary Telegram delivery failure — please retry',
+      });
+      return;
+    }
     res.status(200).json(result);
   });
 

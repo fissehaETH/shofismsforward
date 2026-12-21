@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
         setupSmsBridgeListeners()
 
         updateAuthModeButtons()
+        SmsForwardWorker.ensurePeriodicFlush(this)
 
         if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
             showMainWorkspace()
@@ -952,6 +953,9 @@ class MainActivity : AppCompatActivity() {
                     )
                     renderSettingsViews()
                     refreshSmsBridgeViews()
+                    if (LocalDeviceStore.loadPendingForwardedMessages(this@MainActivity, ownerId).isNotEmpty()) {
+                        SmsForwardWorker.enqueueFlush(this@MainActivity)
+                    }
                     Toast.makeText(
                         this@MainActivity,
                         "Rotated webhook key and synced to phone.",
@@ -1088,6 +1092,9 @@ class MainActivity : AppCompatActivity() {
                 )
                 renderSettingsViews()
                 refreshSmsBridgeViews()
+                if (LocalDeviceStore.loadPendingForwardedMessages(this@MainActivity, ownerId).isNotEmpty()) {
+                    SmsForwardWorker.enqueueFlush(this@MainActivity)
+                }
 
                 val staffMeta = LocalDeviceStore.getStaffSyncMeta(this@MainActivity, ownerId)
                 if (staffMeta.pendingSync && LocalDeviceStore.hasSavedSalespeople(this@MainActivity, ownerId)) {
@@ -1527,15 +1534,55 @@ class MainActivity : AppCompatActivity() {
             card.addView(topRow)
             card.addView(bodyView)
             card.addView(metaView)
+
+            if (rec.status.equals("Failed", ignoreCase = true)) {
+                val btnRetry = MaterialButton(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle
+                ).apply {
+                    text = "Retry Now"
+                    textSize = 11f
+                    isAllCaps = false
+                    setTextColor(ContextCompat.getColor(context, R.color.brand_teal))
+                    strokeColor = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.brand_teal))
+                    strokeWidth = (1 * density).toInt()
+                    cornerRadius = (8 * density).toInt()
+                    minHeight = 0
+                    minimumHeight = 0
+                    setPadding((12 * density).toInt(), (6 * density).toInt(), (12 * density).toInt(), (6 * density).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (8 * density).toInt() }
+                    setOnClickListener {
+                        LocalDeviceStore.updateForwardedMessageStatus(
+                            context = this@MainActivity,
+                            ownerId = ownerId,
+                            id = rec.id,
+                            status = "Pending",
+                            statusDetail = "Queued for retry — waiting for connection",
+                            lastAttemptAtIso = DeviceTime.nowLocalIso(),
+                            incrementAttempts = false
+                        )
+                        SmsForwardWorker.enqueueFlush(this@MainActivity)
+                        renderForwardedMessages()
+                    }
+                }
+                card.addView(btnRetry)
+            }
+
             listForwardedMessages.addView(card)
         }
     }
 
     private fun handleApiError(ex: Exception) {
         if (ex is ApiException && ex.statusCode == 401) {
-            BridgeConfig.clearSession(this)
-            showAuthScreen()
-            showAuthError("Session expired. Please sign in again.")
+            Toast.makeText(
+                this,
+                "Server could not verify your session right now. Staying signed in with local data.",
+                Toast.LENGTH_LONG
+            ).show()
         } else {
             Toast.makeText(this, ex.message ?: "Network error", Toast.LENGTH_LONG).show()
         }

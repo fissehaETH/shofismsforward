@@ -1,7 +1,37 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const EPHEMERAL_ENCRYPTION_KEY = crypto.randomBytes(32);
-const EPHEMERAL_SESSION_KEY = crypto.randomBytes(32);
+let cachedPersistentSessionKey: Buffer | null = null;
+const SESSION_KEY_FILE = path.resolve(process.cwd(), 'data', '.session-key');
+
+function loadOrCreatePersistentSessionKey(): Buffer {
+  if (cachedPersistentSessionKey) return cachedPersistentSessionKey;
+  try {
+    if (fs.existsSync(SESSION_KEY_FILE)) {
+      const hex = fs.readFileSync(SESSION_KEY_FILE, 'utf8').trim();
+      if (/^[0-9a-f]{64}$/i.test(hex)) {
+        cachedPersistentSessionKey = Buffer.from(hex, 'hex');
+        return cachedPersistentSessionKey;
+      }
+    }
+    const dir = path.dirname(SESSION_KEY_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const generated = crypto.randomBytes(32);
+    fs.writeFileSync(SESSION_KEY_FILE, generated.toString('hex'), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    cachedPersistentSessionKey = generated;
+    return generated;
+  } catch {
+    cachedPersistentSessionKey = crypto.randomBytes(32);
+    return cachedPersistentSessionKey;
+  }
+}
 
 export function hasPersistentEncryptionKey(): boolean {
   return Boolean(process.env.APP_ENCRYPTION_KEY?.trim());
@@ -21,7 +51,7 @@ function getSessionSigningKey(): Buffer {
   if (configured) {
     return crypto.createHmac('sha256', 'shoppay-session-v1').update(configured, 'utf8').digest();
   }
-  return EPHEMERAL_SESSION_KEY;
+  return loadOrCreatePersistentSessionKey();
 }
 
 export function encryptJson<T>(payload: T): string {
@@ -96,16 +126,19 @@ export function timingSafeMatch(provided: string, expected: string): boolean {
 
 interface SessionClaims {
   uid: string;
-  exp: number;
+  iat: number;
   nonce: string;
+  exp?: number | null;
 }
 
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
-
+/**
+ * Issues a persistent HMAC-signed session token with no automatic expiration.
+ * Users remain signed in until they explicitly tap Sign Out (or their account is deleted).
+ */
 export function issueSessionToken(userId: string): string {
   const claims: SessionClaims = {
     uid: userId,
-    exp: Date.now() + SESSION_TTL_MS,
+    iat: Date.now(),
     nonce: crypto.randomBytes(8).toString('hex'),
   };
   const payloadB64 = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
@@ -138,10 +171,7 @@ export function verifySessionToken(token: string): string | null {
     const claims = JSON.parse(
       Buffer.from(payloadB64, 'base64url').toString('utf8')
     ) as SessionClaims;
-    if (!claims || typeof claims.uid !== 'string' || typeof claims.exp !== 'number') {
-      return null;
-    }
-    if (Date.now() > claims.exp) {
+    if (!claims || typeof claims.uid !== 'string' || !claims.uid.trim()) {
       return null;
     }
     return claims.uid;

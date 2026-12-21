@@ -12,9 +12,11 @@ import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
@@ -42,87 +44,119 @@ class SmsForwardWorker(
         if (!webhookUrl.startsWith("https://") || apiKey.isEmpty()) {
             BridgeConfig.recordForwardResult(
                 applicationContext,
-                "Waiting for sign-in / webhook key to forward queued SMS.",
+                "Saved locally — waiting for sign-in / webhook key to forward queued SMS.",
                 DeviceTime.nowLocalIso()
             )
-            return@withContext Result.success()
+            return@withContext Result.retry()
         }
 
-        val pendingList = LocalDeviceStore.loadPendingForwardedMessages(applicationContext, ownerId)
-        if (pendingList.isEmpty()) {
-            return@withContext Result.success()
-        }
-
+        // Loop until the queue is completely drained so SMS arriving mid-flush are sent right away
         var shouldRetry = false
+        var safetyPasses = 0
 
-        for (record in pendingList) {
-            val attemptIso = DeviceTime.nowLocalIso()
-            var conn: HttpURLConnection? = null
-            try {
-                val payload = JSONObject()
-                    .put("sender", record.sender)
-                    .put("message", record.message)
-                    .put("timestamp", record.timestampIso)
-                    .put("deviceTimezone", DeviceTime.deviceTimeZoneId())
-                    .toString()
+        while (safetyPasses < 25) {
+            safetyPasses++
+            val pendingList = LocalDeviceStore.loadPendingForwardedMessages(applicationContext, ownerId)
+            if (pendingList.isEmpty()) {
+                break
+            }
 
-                conn = (URL(webhookUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 15_000
-                    readTimeout = 20_000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-api-key", apiKey)
-                    setRequestProperty(BridgeConfig.CLIENT_HEADER_NAME, BridgeConfig.CLIENT_HEADER_VALUE)
-                    setRequestProperty(BridgeConfig.TIMEZONE_HEADER_NAME, DeviceTime.deviceTimeZoneId())
-                }
+            var sentAnyInPass = false
 
-                OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { writer ->
-                    writer.write(payload)
-                    writer.flush()
-                }
+            for (record in pendingList) {
+                val attemptIso = DeviceTime.nowLocalIso()
+                var conn: HttpURLConnection? = null
+                try {
+                    val payload = JSONObject()
+                        .put("clientMessageId", record.id)
+                        .put("sender", record.sender)
+                        .put("message", record.message)
+                        .put("timestamp", record.timestampIso)
+                        .put("deviceTimezone", DeviceTime.deviceTimeZoneId())
+                        .toString()
 
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val bodyText = stream?.let {
-                    BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).use { reader ->
-                        reader.readText()
+                    conn = (URL(webhookUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 15_000
+                        readTimeout = 25_000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        setRequestProperty("x-api-key", apiKey)
+                        setRequestProperty(BridgeConfig.CLIENT_HEADER_NAME, BridgeConfig.CLIENT_HEADER_VALUE)
+                        setRequestProperty(BridgeConfig.TIMEZONE_HEADER_NAME, DeviceTime.deviceTimeZoneId())
                     }
-                }.orEmpty()
 
-                if (code in 200..299) {
-                    val detail = "Forwarded to ShopPay (HTTP $code)"
-                    LocalDeviceStore.updateForwardedMessageStatus(
-                        context = applicationContext,
-                        ownerId = ownerId,
-                        id = record.id,
-                        status = "Sent",
-                        statusDetail = detail,
-                        lastAttemptAtIso = attemptIso
-                    )
-                    BridgeConfig.recordForwardResult(
-                        applicationContext,
-                        "Forwarded SMS from ${record.sender}",
-                        attemptIso
-                    )
-                    postStatusNotification(record.sender, "SMS forwarded to ShopPay Verifier")
-                } else if (code in 400..499) {
-                    val detail = "Rejected (HTTP $code): ${bodyText.take(120)}"
-                    LocalDeviceStore.updateForwardedMessageStatus(
-                        context = applicationContext,
-                        ownerId = ownerId,
-                        id = record.id,
-                        status = "Failed",
-                        statusDetail = detail,
-                        lastAttemptAtIso = attemptIso
-                    )
-                    BridgeConfig.recordForwardResult(
-                        applicationContext,
-                        "Failed to forward SMS from ${record.sender}: HTTP $code",
-                        attemptIso
-                    )
-                } else {
-                    val detail = "Server error (HTTP $code) — will retry when ready"
+                    OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { writer ->
+                        writer.write(payload)
+                        writer.flush()
+                    }
+
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val bodyText = stream?.let {
+                        BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).use { reader ->
+                            reader.readText()
+                        }
+                    }.orEmpty()
+
+                    if (code in 200..299) {
+                        val detail = "Forwarded to ShopPay (HTTP $code)"
+                        LocalDeviceStore.updateForwardedMessageStatus(
+                            context = applicationContext,
+                            ownerId = ownerId,
+                            id = record.id,
+                            status = "Sent",
+                            statusDetail = detail,
+                            lastAttemptAtIso = attemptIso
+                        )
+                        BridgeConfig.recordForwardResult(
+                            applicationContext,
+                            "Forwarded SMS from ${record.sender}",
+                            attemptIso
+                        )
+                        postStatusNotification(record.sender, "SMS forwarded to ShopPay Verifier")
+                        sentAnyInPass = true
+                    } else if (code == 400 || code == 403 || code == 404 || code == 422) {
+                        val detail = "Rejected (HTTP $code): ${bodyText.take(120)}"
+                        LocalDeviceStore.updateForwardedMessageStatus(
+                            context = applicationContext,
+                            ownerId = ownerId,
+                            id = record.id,
+                            status = "Failed",
+                            statusDetail = detail,
+                            lastAttemptAtIso = attemptIso
+                        )
+                        BridgeConfig.recordForwardResult(
+                            applicationContext,
+                            "Failed to forward SMS from ${record.sender}: HTTP $code",
+                            attemptIso
+                        )
+                    } else {
+                        // 401 (key mismatch/rotating), 408, 429, 500-599 (e.g., captive portal or Telegram outage)
+                        // Stay Pending so no message is ever lost!
+                        val detail = when (code) {
+                            401 -> "Key mismatch (HTTP 401) — queued to retry after sync"
+                            408, 429 -> "Temporarily busy (HTTP $code) — retrying automatically"
+                            else -> "Connection/server issue (HTTP $code) — will retry automatically"
+                        }
+                        LocalDeviceStore.updateForwardedMessageStatus(
+                            context = applicationContext,
+                            ownerId = ownerId,
+                            id = record.id,
+                            status = "Pending",
+                            statusDetail = detail,
+                            lastAttemptAtIso = attemptIso
+                        )
+                        BridgeConfig.recordForwardResult(
+                            applicationContext,
+                            "HTTP $code; keeping message queued to retry.",
+                            attemptIso
+                        )
+                        shouldRetry = true
+                        break
+                    }
+                } catch (ex: Exception) {
+                    val detail = "No internet connection — saved locally, will send when online"
                     LocalDeviceStore.updateForwardedMessageStatus(
                         context = applicationContext,
                         ownerId = ownerId,
@@ -133,35 +167,26 @@ class SmsForwardWorker(
                     )
                     BridgeConfig.recordForwardResult(
                         applicationContext,
-                        "Server error HTTP $code; queued to retry.",
+                        "Offline (${ex.javaClass.simpleName}); waiting for connection.",
                         attemptIso
                     )
                     shouldRetry = true
                     break
+                } finally {
+                    conn?.disconnect()
                 }
-            } catch (ex: Exception) {
-                val detail = "No internet connection — will send when online"
-                LocalDeviceStore.updateForwardedMessageStatus(
-                    context = applicationContext,
-                    ownerId = ownerId,
-                    id = record.id,
-                    status = "Pending",
-                    statusDetail = detail,
-                    lastAttemptAtIso = attemptIso
-                )
-                BridgeConfig.recordForwardResult(
-                    applicationContext,
-                    "Offline (${ex.javaClass.simpleName}); waiting to retry.",
-                    attemptIso
-                )
-                shouldRetry = true
+            }
+
+            if (shouldRetry || !sentAnyInPass) {
                 break
-            } finally {
-                conn?.disconnect()
             }
         }
 
-        if (shouldRetry) Result.retry() else Result.success()
+        if (shouldRetry || LocalDeviceStore.loadPendingForwardedMessages(applicationContext, ownerId).isNotEmpty()) {
+            Result.retry()
+        } else {
+            Result.success()
+        }
     }
 
     private fun postStatusNotification(sender: String, body: String) {
@@ -193,11 +218,9 @@ class SmsForwardWorker(
     }
 
     companion object {
-        const val KEY_SENDER = "sender"
-        const val KEY_MESSAGE = "message"
-        const val KEY_TIMESTAMP = "timestamp"
         private const val CHANNEL_ID = "shoppay_sms_forward"
         private const val UNIQUE_FLUSH_WORK = "shoppay_pending_sms_flush"
+        private const val UNIQUE_PERIODIC_FLUSH_WORK = "shoppay_periodic_sms_flush"
 
         fun enqueueFlush(context: Context) {
             val constraints = Constraints.Builder()
@@ -209,8 +232,28 @@ class SmsForwardWorker(
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
                 .build()
 
+            // KEEP avoids canceling an in-flight HTTP request when a new SMS arrives;
+            // the running worker loops until the entire queue is empty.
             WorkManager.getInstance(context.applicationContext)
-                .enqueueUniqueWork(UNIQUE_FLUSH_WORK, ExistingWorkPolicy.REPLACE, request)
+                .enqueueUniqueWork(UNIQUE_FLUSH_WORK, ExistingWorkPolicy.KEEP, request)
+        }
+
+        fun ensurePeriodicFlush(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val periodicRequest = PeriodicWorkRequestBuilder<SmsForwardWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniquePeriodicWork(
+                    UNIQUE_PERIODIC_FLUSH_WORK,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    periodicRequest
+                )
         }
     }
 }

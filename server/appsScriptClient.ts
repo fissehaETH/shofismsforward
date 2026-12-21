@@ -144,6 +144,25 @@ export async function getUserByEmailHashFromSheet(emailHash: string): Promise<{
   return { found: true, transportOk: true, user: res.data.user };
 }
 
+export async function getUserByIdFromSheet(userId: string): Promise<{
+  found: boolean;
+  user?: SheetUserRecord;
+  transportOk: boolean;
+  error?: string;
+}> {
+  const res = await callAppsScript<{ ok: boolean; user?: SheetUserRecord; error?: string }>(
+    'getUserById',
+    { userId }
+  );
+  if (!res.transportOk) {
+    return { found: false, transportOk: false, error: res.error };
+  }
+  if (!res.data?.ok || !res.data.user) {
+    return { found: false, transportOk: true, error: res.error };
+  }
+  return { found: true, transportOk: true, user: res.data.user };
+}
+
 export async function updateUserInSheet(params: {
   userId: string;
   emailHash: string;
