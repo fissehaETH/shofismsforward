@@ -17,7 +17,7 @@ data class ForwardedSmsRecord(
     val message: String,
     val timestampMillis: Long,
     val timestampIso: String,
-    val status: String, // "Pending", "Sent", "Failed"
+    val status: String, // "Pending", "Sent", "Failed", "Blocked"
     val statusDetail: String,
     val attempts: Int = 0,
     val lastAttemptAtIso: String = ""
@@ -43,7 +43,10 @@ object LocalDeviceStore {
         prefs(context).contains(scopedKey(ownerId, "salespeople"))
 
     fun loadSalespeople(context: Context, ownerId: String): List<SalespersonItem> {
-        val raw = prefs(context).getString(scopedKey(ownerId, "salespeople"), null) ?: return emptyList()
+        val raw = SecureDeviceStorage.getDecryptedString(
+            prefs(context),
+            scopedKey(ownerId, "salespeople")
+        ) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<SalespersonItem>(arr.length())
@@ -87,7 +90,7 @@ object LocalDeviceStore {
             )
         }
         val editor = prefs(context).edit()
-            .putString(scopedKey(ownerId, "salespeople"), arr.toString())
+            .putString(scopedKey(ownerId, "salespeople"), SecureDeviceStorage.encrypt(arr.toString()))
             .putBoolean(scopedKey(ownerId, "staff_pending"), pendingSync)
             .putString(scopedKey(ownerId, "staff_status"), statusMessage)
         if (syncedAt != null) {
@@ -109,7 +112,10 @@ object LocalDeviceStore {
     // Settings & Bank Whitelist (Local Storage + Pending Google Sheets Sync)
     // -------------------------------------------------------------------------
     fun loadSettings(context: Context, ownerId: String): OwnerSettings? {
-        val raw = prefs(context).getString(scopedKey(ownerId, "settings"), null) ?: return null
+        val raw = SecureDeviceStorage.getDecryptedString(
+            prefs(context),
+            scopedKey(ownerId, "settings")
+        ) ?: return null
         return try {
             val s = JSONObject(raw)
             val wlArr = s.optJSONArray("bankWhitelist") ?: JSONArray()
@@ -120,7 +126,7 @@ object LocalDeviceStore {
             }
             OwnerSettings(
                 bankWhitelist = wl,
-                hideAccountBalance = s.optBoolean("hideAccountBalance", false),
+                hideAccountBalance = s.optBoolean("hideAccountBalance", true),
                 ignoreDebitsAndOtps = s.optBoolean("ignoreDebitsAndOtps", false),
                 webhookApiKey = s.optString("webhookApiKey", ""),
                 hasBotToken = s.optBoolean("hasBotToken", false),
@@ -154,7 +160,7 @@ object LocalDeviceStore {
             .put("botTokenLockedByEnv", settings.botTokenLockedByEnv)
 
         val editor = prefs(context).edit()
-            .putString(scopedKey(ownerId, "settings"), json.toString())
+            .putString(scopedKey(ownerId, "settings"), SecureDeviceStorage.encrypt(json.toString()))
             .putBoolean(scopedKey(ownerId, "rules_pending"), pendingSync)
             .putString(scopedKey(ownerId, "rules_status"), statusMessage)
         if (syncedAt != null) {
@@ -176,7 +182,10 @@ object LocalDeviceStore {
     // Transactions Cache (Local Offline Viewing)
     // -------------------------------------------------------------------------
     fun loadTransactions(context: Context, ownerId: String): TransactionsPayload? {
-        val raw = prefs(context).getString(scopedKey(ownerId, "transactions"), null) ?: return null
+        val raw = SecureDeviceStorage.getDecryptedString(
+            prefs(context),
+            scopedKey(ownerId, "transactions")
+        ) ?: return null
         return try {
             val root = JSONObject(raw)
             val txArr = root.optJSONArray("transactions") ?: JSONArray()
@@ -213,6 +222,16 @@ object LocalDeviceStore {
                     sentCount = s.optInt("sentCount", 0),
                     ignoredCount = s.optInt("ignoredCount", 0),
                     failedCount = s.optInt("failedCount", 0),
+                    todaySentCount = s.optInt("todaySentCount", 0),
+                    todayFailedCount = s.optInt("todayFailedCount", 0),
+                    deliverySuccessRate = if (s.has("deliverySuccessRate") && !s.isNull("deliverySuccessRate")) {
+                        s.optDouble("deliverySuccessRate")
+                    } else {
+                        null
+                    },
+                    lastDeliveryAt = s.optString("lastDeliveryAt", "").takeIf { it.isNotBlank() },
+                    lastFailureAt = s.optString("lastFailureAt", "").takeIf { it.isNotBlank() },
+                    lastFailureReason = s.optString("lastFailureReason", "").takeIf { it.isNotBlank() },
                     activeStaffNames = names
                 )
             )
@@ -247,15 +266,23 @@ object LocalDeviceStore {
             .put("sentCount", payload.stats.sentCount)
             .put("ignoredCount", payload.stats.ignoredCount)
             .put("failedCount", payload.stats.failedCount)
+            .put("todaySentCount", payload.stats.todaySentCount)
+            .put("todayFailedCount", payload.stats.todayFailedCount)
+            .put("deliverySuccessRate", payload.stats.deliverySuccessRate ?: JSONObject.NULL)
+            .put("lastDeliveryAt", payload.stats.lastDeliveryAt ?: "")
+            .put("lastFailureAt", payload.stats.lastFailureAt ?: "")
+            .put("lastFailureReason", payload.stats.lastFailureReason ?: "")
             .put("activeStaffNames", namesArr)
 
         val root = JSONObject()
             .put("transactions", txArr)
             .put("stats", statsObj)
 
-        prefs(context).edit()
-            .putString(scopedKey(ownerId, "transactions"), root.toString())
-            .apply()
+        SecureDeviceStorage.putEncryptedString(
+            prefs(context),
+            scopedKey(ownerId, "transactions"),
+            root.toString()
+        )
     }
 
     // -------------------------------------------------------------------------
@@ -265,8 +292,12 @@ object LocalDeviceStore {
 
     fun loadForwardedMessages(context: Context, ownerId: String = ""): List<ForwardedSmsRecord> {
         val key = if (ownerId.isNotBlank()) scopedKey(ownerId, "forwarded_sms") else KEY_FORWARDED_MESSAGES
-        val raw = prefs(context).getString(key, null)
-            ?: if (ownerId.isNotBlank()) prefs(context).getString(KEY_FORWARDED_MESSAGES, null) else null
+        val raw = SecureDeviceStorage.getDecryptedString(prefs(context), key)
+            ?: if (ownerId.isNotBlank()) {
+                SecureDeviceStorage.getDecryptedString(prefs(context), KEY_FORWARDED_MESSAGES)
+            } else {
+                null
+            }
             ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
@@ -392,7 +423,12 @@ object LocalDeviceStore {
             )
         }
         val key = if (ownerId.isNotBlank()) scopedKey(ownerId, "forwarded_sms") else KEY_FORWARDED_MESSAGES
-        prefs(context).edit().putString(key, arr.toString()).commit()
+        SecureDeviceStorage.putEncryptedString(
+            prefs(context),
+            key,
+            arr.toString(),
+            synchronous = true
+        )
     }
 
     fun clearOwnerCache(context: Context, ownerId: String) {

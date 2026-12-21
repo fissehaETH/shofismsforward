@@ -19,6 +19,8 @@ object BridgeConfig {
     private const val KEY_ENABLED = "forwarding_enabled"
     private const val KEY_LAST_STATUS = "last_status"
     private const val KEY_LAST_AT = "last_at"
+    private const val KEY_LAST_SUCCESS_AT = "last_success_at"
+    private const val KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -26,23 +28,23 @@ object BridgeConfig {
     fun getAppUrl(@Suppress("UNUSED_PARAMETER") context: Context): String = DEFAULT_APP_URL
 
     fun getAuthToken(context: Context): String =
-        prefs(context).getString(KEY_AUTH_TOKEN, "")?.trim().orEmpty()
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_AUTH_TOKEN)?.trim().orEmpty()
 
     fun getUserId(context: Context): String =
-        prefs(context).getString(KEY_USER_ID, "")?.trim().orEmpty()
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_USER_ID)?.trim().orEmpty()
 
     fun getUserEmail(context: Context): String =
-        prefs(context).getString(KEY_USER_EMAIL, "")?.trim().orEmpty()
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_USER_EMAIL)?.trim().orEmpty()
 
     fun getShopName(context: Context): String =
-        prefs(context).getString(KEY_SHOP_NAME, "")?.trim().orEmpty()
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_SHOP_NAME)?.trim().orEmpty()
 
     fun saveSession(context: Context, token: String, userId: String, email: String, shopName: String) {
         prefs(context).edit()
-            .putString(KEY_AUTH_TOKEN, token)
-            .putString(KEY_USER_ID, userId)
-            .putString(KEY_USER_EMAIL, email)
-            .putString(KEY_SHOP_NAME, shopName)
+            .putString(KEY_AUTH_TOKEN, SecureDeviceStorage.encrypt(token))
+            .putString(KEY_USER_ID, SecureDeviceStorage.encrypt(userId))
+            .putString(KEY_USER_EMAIL, SecureDeviceStorage.encrypt(email))
+            .putString(KEY_SHOP_NAME, SecureDeviceStorage.encrypt(shopName))
             .apply()
     }
 
@@ -58,12 +60,12 @@ object BridgeConfig {
     }
 
     fun getWebhookUrl(context: Context): String {
-        val saved = prefs(context).getString(KEY_WEBHOOK_URL, "")?.trim().orEmpty()
+        val saved = SecureDeviceStorage.getDecryptedString(prefs(context), KEY_WEBHOOK_URL)?.trim().orEmpty()
         return if (saved.startsWith("https://")) saved else "$DEFAULT_APP_URL/api/webhook/sms"
     }
 
     fun getApiKey(context: Context): String =
-        prefs(context).getString(KEY_API_KEY, "")?.trim().orEmpty()
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_API_KEY)?.trim().orEmpty()
 
     fun isForwardingEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_ENABLED, true)
@@ -76,24 +78,43 @@ object BridgeConfig {
         val cleanUrl = webhookUrl.trim()
         val cleanKey = apiKey.trim()
         prefs(context).edit()
-            .putString(KEY_WEBHOOK_URL, cleanUrl)
-            .putString(KEY_API_KEY, cleanKey)
+            .putString(KEY_WEBHOOK_URL, SecureDeviceStorage.encrypt(cleanUrl))
+            .putString(KEY_API_KEY, SecureDeviceStorage.encrypt(cleanKey))
             .apply()
     }
 
     fun isConfigured(context: Context): Boolean =
         getWebhookUrl(context).startsWith("https://") && getApiKey(context).isNotEmpty()
 
-    fun recordForwardResult(context: Context, summary: String, timestamp: String) {
-        prefs(context).edit()
-            .putString(KEY_LAST_STATUS, summary)
+    fun recordForwardResult(
+        context: Context,
+        summary: String,
+        timestamp: String,
+        succeeded: Boolean? = null
+    ) {
+        val editor = prefs(context).edit()
+            .putString(KEY_LAST_STATUS, SecureDeviceStorage.encrypt(summary))
             .putString(KEY_LAST_AT, timestamp)
-            .apply()
+        if (succeeded == true) {
+            editor.putString(KEY_LAST_SUCCESS_AT, timestamp)
+            editor.putInt(KEY_CONSECUTIVE_FAILURES, 0)
+        } else if (succeeded == false) {
+            val prev = prefs(context).getInt(KEY_CONSECUTIVE_FAILURES, 0)
+            editor.putInt(KEY_CONSECUTIVE_FAILURES, prev + 1)
+        }
+        editor.apply()
     }
 
     fun getLastStatus(context: Context): String =
-        prefs(context).getString(KEY_LAST_STATUS, "No SMS forwarded yet.") ?: "No SMS forwarded yet."
+        SecureDeviceStorage.getDecryptedString(prefs(context), KEY_LAST_STATUS)
+            ?: "No SMS forwarded yet."
 
     fun getLastAt(context: Context): String =
         prefs(context).getString(KEY_LAST_AT, "") ?: ""
+
+    fun getLastSuccessAt(context: Context): String =
+        prefs(context).getString(KEY_LAST_SUCCESS_AT, "") ?: ""
+
+    fun getConsecutiveFailures(context: Context): Int =
+        prefs(context).getInt(KEY_CONSECUTIVE_FAILURES, 0)
 }

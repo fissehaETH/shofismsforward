@@ -165,9 +165,21 @@ export default function LiveTransactionsTab({
         </div>
 
         <div className="p-5 sm:p-6">
-          <p className="text-xs font-medium text-slate-500">Logged SMS Events</p>
-          <p className="mt-2 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">
-            {summary.totalCount}
+          <p className="text-xs font-medium text-slate-500">Delivery Success Rate</p>
+          <p
+            className={`mt-2 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
+              summary.deliverySuccessRate === null
+                ? 'text-slate-900'
+                : summary.deliverySuccessRate >= 95
+                  ? 'text-emerald-700'
+                  : summary.deliverySuccessRate >= 80
+                    ? 'text-amber-700'
+                    : 'text-red-700'
+            }`}
+          >
+            {summary.deliverySuccessRate === null
+              ? '—'
+              : `${summary.deliverySuccessRate.toFixed(1)}%`}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
             <span>{summary.sentCount} sent</span>
@@ -176,6 +188,15 @@ export default function LiveTransactionsTab({
             <span aria-hidden="true">·</span>
             <span>{summary.failedCount} failed</span>
           </div>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            Today: {summary.todaySentCount} sent · {summary.todayFailedCount} failed
+            {summary.lastFailureAt &&
+            (!summary.lastDeliveryAt ||
+              Date.parse(summary.lastFailureAt) > Date.parse(summary.lastDeliveryAt)) &&
+            summary.lastFailureReason
+              ? ` · Latest issue: ${summary.lastFailureReason}`
+              : ''}
+          </p>
         </div>
 
         <div className="p-5 sm:p-6 flex flex-col justify-between">

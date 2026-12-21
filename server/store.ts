@@ -72,7 +72,7 @@ function generateApiKey(): string {
 export function createDefaultOwnerSettings(): StoredSettings {
   return {
     bankWhitelist: [],
-    hideAccountBalance: false,
+    hideAccountBalance: true,
     ignoreDebitsAndOtps: false,
     webhookApiKey: generateApiKey(),
   };
@@ -115,6 +115,11 @@ export function getDb(): DatabaseSchema {
             telegramBotToken: legacyOwnerWithToken?.settings?.telegramBotToken?.trim() || '',
             botUsername: legacyOwnerWithToken?.settings?.botUsername || null,
           };
+        }
+        for (const owner of parsed.owners) {
+          if (owner.settings && typeof owner.settings.hideAccountBalance !== 'boolean') {
+            owner.settings.hideAccountBalance = true;
+          }
         }
         cachedDb = parsed;
         return cachedDb;
@@ -277,23 +282,47 @@ export function computeSummary(owner: StoredOwnerAccount, timeZone?: string): Da
   let sentCount = 0;
   let ignoredCount = 0;
   let failedCount = 0;
+  let todaySentCount = 0;
+  let todayFailedCount = 0;
+  let lastDeliveryAt: string | null = null;
+  let lastDeliveryMs = -1;
+  let lastFailureAt: string | null = null;
+  let lastFailureMs = -1;
+  let lastFailureReason: string | null = null;
 
   for (const tx of owner.transactions) {
-    if (tx.status === 'Sent') sentCount += 1;
-    else if (tx.status === 'Ignored') ignoredCount += 1;
-    else if (tx.status === 'Failed') failedCount += 1;
+    const rawTs = tx.timestamp || tx.createdAt;
+    const txMs = Date.parse(rawTs);
+    const isToday = !Number.isNaN(txMs) && localDayKey(new Date(txMs), timeZone) === todayKey;
 
-    const txMs = Date.parse(tx.timestamp || tx.createdAt);
-    if (
-      tx.status === 'Sent' &&
-      tx.amount !== null &&
-      !Number.isNaN(txMs) &&
-      localDayKey(new Date(txMs), timeZone) === todayKey
-    ) {
+    if (tx.status === 'Sent') {
+      sentCount += 1;
+      if (isToday) todaySentCount += 1;
+      if (!Number.isNaN(txMs) && txMs > lastDeliveryMs) {
+        lastDeliveryMs = txMs;
+        lastDeliveryAt = rawTs;
+      }
+    } else if (tx.status === 'Ignored') {
+      ignoredCount += 1;
+    } else if (tx.status === 'Failed') {
+      failedCount += 1;
+      if (isToday) todayFailedCount += 1;
+      if (!Number.isNaN(txMs) && txMs > lastFailureMs) {
+        lastFailureMs = txMs;
+        lastFailureAt = rawTs;
+        lastFailureReason = tx.statusReason || 'Delivery failed';
+      }
+    }
+
+    if (tx.status === 'Sent' && tx.amount !== null && isToday) {
       totalVerifiedToday += tx.amount;
       verifiedCountToday += 1;
     }
   }
+
+  const attemptedCount = sentCount + failedCount;
+  const deliverySuccessRate =
+    attemptedCount > 0 ? Math.round((sentCount / attemptedCount) * 1000) / 10 : null;
 
   const activeSalespeople = decryptSalespersonList(owner).filter((s) => s.isOnDuty);
 
@@ -304,6 +333,12 @@ export function computeSummary(owner: StoredOwnerAccount, timeZone?: string): Da
     sentCount,
     ignoredCount,
     failedCount,
+    todaySentCount,
+    todayFailedCount,
+    deliverySuccessRate,
+    lastDeliveryAt,
+    lastFailureAt,
+    lastFailureReason,
     activeSalesperson: activeSalespeople[0] || null,
     activeSalespeople,
   };

@@ -239,10 +239,10 @@ export default function RulesAndSimulatorTab({
           <div className="p-5 flex items-start justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                Ignore Outgoing Debits &amp; OTPs
+                Ignore Outgoing Debits &amp; Promos
               </h3>
               <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                Requires incoming deposit keywords (credited, received, transferred to) and blocks OTP codes, withdrawals, or promotional messages.
+                Requires incoming deposit keywords (credited, received, transferred to) and blocks withdrawals or promos. OTP and verification-code messages are <span className="font-medium text-slate-700">always blocked</span> even when this switch is off.
               </p>
             </div>
             <button

@@ -54,6 +54,12 @@ data class DashboardStats(
     val sentCount: Int,
     val ignoredCount: Int,
     val failedCount: Int,
+    val todaySentCount: Int = 0,
+    val todayFailedCount: Int = 0,
+    val deliverySuccessRate: Double? = null,
+    val lastDeliveryAt: String? = null,
+    val lastFailureAt: String? = null,
+    val lastFailureReason: String? = null,
     val activeStaffNames: List<String>
 )
 
@@ -242,7 +248,7 @@ object ApiClient {
         }
         return OwnerSettings(
             bankWhitelist = whitelist,
-            hideAccountBalance = s.optBoolean("hideAccountBalance", false),
+            hideAccountBalance = s.optBoolean("hideAccountBalance", true),
             ignoreDebitsAndOtps = s.optBoolean("ignoreDebitsAndOtps", false),
             webhookApiKey = s.optString("webhookApiKey", ""),
             hasBotToken = s.optBoolean("hasBotToken", false),
@@ -291,6 +297,16 @@ object ApiClient {
                 sentCount = sum.optInt("sentCount", 0),
                 ignoredCount = sum.optInt("ignoredCount", 0),
                 failedCount = sum.optInt("failedCount", 0),
+                todaySentCount = sum.optInt("todaySentCount", 0),
+                todayFailedCount = sum.optInt("todayFailedCount", 0),
+                deliverySuccessRate = if (sum.has("deliverySuccessRate") && !sum.isNull("deliverySuccessRate")) {
+                    sum.optDouble("deliverySuccessRate")
+                } else {
+                    null
+                },
+                lastDeliveryAt = sum.optString("lastDeliveryAt", "").takeIf { it.isNotBlank() },
+                lastFailureAt = sum.optString("lastFailureAt", "").takeIf { it.isNotBlank() },
+                lastFailureReason = sum.optString("lastFailureReason", "").takeIf { it.isNotBlank() },
                 activeStaffNames = activeNames
             )
         )

@@ -82,6 +82,12 @@ export interface DashboardSummary {
   sentCount: number;
   ignoredCount: number;
   failedCount: number;
+  todaySentCount: number;
+  todayFailedCount: number;
+  deliverySuccessRate: number | null;
+  lastDeliveryAt: string | null;
+  lastFailureAt: string | null;
+  lastFailureReason: string | null;
   activeSalesperson: Salesperson | null;
   activeSalespeople: Salesperson[];
 }

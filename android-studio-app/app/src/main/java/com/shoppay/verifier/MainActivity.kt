@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
     // Tab 1: Live
     private lateinit var txtSummaryAmount: TextView
     private lateinit var txtSummaryCounts: TextView
+    private lateinit var txtSummaryHealth: TextView
     private lateinit var txtSummaryStaff: TextView
     private lateinit var listTransactions: LinearLayout
 
@@ -261,6 +262,7 @@ class MainActivity : AppCompatActivity() {
 
         txtSummaryAmount = findViewById(R.id.txtSummaryAmount)
         txtSummaryCounts = findViewById(R.id.txtSummaryCounts)
+        txtSummaryHealth = findViewById(R.id.txtSummaryHealth)
         txtSummaryStaff = findViewById(R.id.txtSummaryStaff)
         listTransactions = findViewById(R.id.listTransactions)
 
@@ -775,7 +777,7 @@ class MainActivity : AppCompatActivity() {
             val cleanId = inputNewBankId.text.toString().trim()
             val settings = currentSettings ?: OwnerSettings(
                 bankWhitelist = emptyList(),
-                hideAccountBalance = false,
+                hideAccountBalance = true,
                 ignoreDebitsAndOtps = false,
                 webhookApiKey = BridgeConfig.getApiKey(this),
                 hasBotToken = false,
@@ -1165,6 +1167,37 @@ class MainActivity : AppCompatActivity() {
             "${fmt.format(payload.stats.totalVerifiedToday)} ETB (${payload.stats.verifiedCountToday})"
         txtSummaryCounts.text =
             "Sent: ${payload.stats.sentCount} · Ignored: ${payload.stats.ignoredCount} · Failed: ${payload.stats.failedCount}"
+
+        val ownerId = currentOwnerKey()
+        val localPending = LocalDeviceStore.loadPendingForwardedMessages(this, ownerId).size
+        val rate = payload.stats.deliverySuccessRate ?: run {
+            val attempted = payload.stats.sentCount + payload.stats.failedCount
+            if (attempted > 0) (payload.stats.sentCount * 100.0) / attempted else null
+        }
+        val rateLabel = if (rate == null) "—" else String.format(Locale.US, "%.1f%%", rate)
+        val healthColorRes = when {
+            rate == null -> R.color.text_slate_600
+            rate >= 95.0 -> R.color.status_green
+            rate >= 80.0 -> R.color.status_amber
+            else -> R.color.status_red
+        }
+        txtSummaryHealth.setTextColor(ContextCompat.getColor(this, healthColorRes))
+        txtSummaryHealth.text = buildString {
+            append("Delivery Success: $rateLabel · Today: ${payload.stats.todaySentCount} sent / ${payload.stats.todayFailedCount} failed")
+            if (localPending > 0) {
+                append(" · Queued on phone: $localPending")
+            }
+            val lastFail = payload.stats.lastFailureAt
+            val lastOk = payload.stats.lastDeliveryAt
+            val failIsNewer = !lastFail.isNullOrBlank() && (
+                lastOk.isNullOrBlank() ||
+                    (DeviceTime.parseToMillis(lastFail) ?: 0L) > (DeviceTime.parseToMillis(lastOk) ?: 0L)
+                )
+            if (failIsNewer && !payload.stats.lastFailureReason.isNullOrBlank()) {
+                append("\nLatest issue: ${payload.stats.lastFailureReason}")
+            }
+        }
+
         txtSummaryStaff.text = if (payload.stats.activeStaffNames.isEmpty()) {
             "On-Duty: None assigned"
         } else {
@@ -1425,14 +1458,28 @@ class MainActivity : AppCompatActivity() {
             appendLine("READ_SMS: ${if (hasReadSmsPermission()) "Granted" else "Missing (tap Grant SMS Permissions)"}")
             appendLine("Notifications: ${if (hasNotificationPermission()) "Granted" else "Optional / Missing"}")
             appendLine("Background Battery: ${if (batteryFree) "Unrestricted" else "Restricted (tap Allow Background Run)"}")
+            appendLine("Local SMS Storage: Encrypted (Keystore AES-256)")
             append("Webhook Linked: ${if (configured) "Active" else "Pending Sign-In"}")
         }
 
         val lastAt = BridgeConfig.getLastAt(this)
-        txtLastForwardLog.text = if (lastAt.isEmpty()) {
-            BridgeConfig.getLastStatus(this)
-        } else {
-            "${BridgeConfig.getLastStatus(this)}\nTime: ${DeviceTime.formatDisplayDateTime(lastAt)}"
+        val lastSuccessAt = BridgeConfig.getLastSuccessAt(this)
+        val consecutiveFailures = BridgeConfig.getConsecutiveFailures(this)
+        val healthBadge = when {
+            consecutiveFailures >= 3 -> "Attention ($consecutiveFailures failed attempts in a row)"
+            consecutiveFailures > 0 -> "Retrying ($consecutiveFailures recent failure)"
+            lastSuccessAt.isNotEmpty() -> "Healthy"
+            else -> "Standby"
+        }
+        txtLastForwardLog.text = buildString {
+            appendLine("Delivery Health: $healthBadge")
+            append(BridgeConfig.getLastStatus(this@MainActivity))
+            if (lastAt.isNotEmpty()) {
+                append("\nLast event: ${DeviceTime.formatDisplayDateTime(lastAt)}")
+            }
+            if (lastSuccessAt.isNotEmpty()) {
+                append("\nLast delivered: ${DeviceTime.formatDisplayDateTime(lastSuccessAt)}")
+            }
         }
 
         if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
@@ -1447,12 +1494,32 @@ class MainActivity : AppCompatActivity() {
     private fun renderForwardedMessages() {
         val ownerId = currentOwnerKey()
         val records = LocalDeviceStore.loadForwardedMessages(this, ownerId)
-        val pendingCount = records.count { it.status.equals("Pending", ignoreCase = true) }
+        val pendingRecords = records.filter { it.status.equals("Pending", ignoreCase = true) }
+        val pendingCount = pendingRecords.size
         val sentCount = records.count { it.status.equals("Sent", ignoreCase = true) }
         val failedCount = records.count { it.status.equals("Failed", ignoreCase = true) }
+        val blockedCount = records.count { it.status.equals("Blocked", ignoreCase = true) }
+        val attempted = sentCount + failedCount
+        val localRate = if (attempted > 0) {
+            String.format(Locale.US, "%.1f%%", (sentCount * 100.0) / attempted)
+        } else {
+            "—"
+        }
+        val retries = records.sumOf { if (it.attempts > 1) it.attempts - 1 else 0 }
+        val oldestPendingLabel = pendingRecords.minByOrNull { it.timestampMillis }?.let { oldest ->
+            val mins = ((System.currentTimeMillis() - oldest.timestampMillis) / 60_000L).coerceAtLeast(0L)
+            if (mins >= 60L) "${mins / 60L}h ${mins % 60L}m ago" else "${mins}m ago"
+        }
 
-        txtForwardedQueueSummary.text =
-            "Saved locally on phone · Pending: $pendingCount · Sent: $sentCount · Failed: $failedCount"
+        txtForwardedQueueSummary.text = buildString {
+            append("Encrypted on phone · Rate: $localRate · Pending: $pendingCount · Sent: $sentCount · Failed: $failedCount · Blocked OTP: $blockedCount")
+            if (retries > 0 || oldestPendingLabel != null) {
+                append("\n")
+                if (oldestPendingLabel != null) append("Oldest pending: $oldestPendingLabel")
+                if (oldestPendingLabel != null && retries > 0) append(" · ")
+                if (retries > 0) append("Auto-retries: $retries")
+            }
+        }
 
         listForwardedMessages.removeAllViews()
         if (records.isEmpty()) {
@@ -1496,6 +1563,7 @@ class MainActivity : AppCompatActivity() {
                 val colorRes = when {
                     rec.status.equals("Sent", ignoreCase = true) -> R.color.status_green
                     rec.status.equals("Pending", ignoreCase = true) -> R.color.status_amber
+                    rec.status.equals("Blocked", ignoreCase = true) -> R.color.text_slate_600
                     else -> R.color.status_red
                 }
                 setTextColor(ContextCompat.getColor(context, colorRes))

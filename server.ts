@@ -34,7 +34,7 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './server/cryptoVault.ts';
-import { processIncomingSms } from './server/smsProcessor.ts';
+import { isOtpOrVerificationMessage, processIncomingSms } from './server/smsProcessor.ts';
 import {
   computeSummary,
   createDefaultOwnerSettings,
@@ -433,7 +433,9 @@ async function handleSmsPipelineForOwner(
     amountFormatted: parsed.amountFormatted,
     customerSender: parsed.customerSender,
     referenceId: parsed.referenceId,
-    rawMessage: message.trim(),
+    rawMessage: isOtpOrVerificationMessage(message)
+      ? '[OTP / Verification code blocked and redacted]'
+      : message.trim(),
     sanitizedMessage: parsed.sanitizedMessage,
     balanceMasked: parsed.balanceMasked,
     status: 'Ignored',

@@ -112,7 +112,8 @@ class SmsForwardWorker(
                         BridgeConfig.recordForwardResult(
                             applicationContext,
                             "Forwarded SMS from ${record.sender}",
-                            attemptIso
+                            attemptIso,
+                            succeeded = true
                         )
                         postStatusNotification(record.sender, "SMS forwarded to ShopPay Verifier")
                         sentAnyInPass = true
@@ -129,7 +130,8 @@ class SmsForwardWorker(
                         BridgeConfig.recordForwardResult(
                             applicationContext,
                             "Failed to forward SMS from ${record.sender}: HTTP $code",
-                            attemptIso
+                            attemptIso,
+                            succeeded = false
                         )
                     } else {
                         // 401 (key mismatch/rotating), 408, 429, 500-599 (e.g., captive portal or Telegram outage)
@@ -150,13 +152,14 @@ class SmsForwardWorker(
                         BridgeConfig.recordForwardResult(
                             applicationContext,
                             "HTTP $code; keeping message queued to retry.",
-                            attemptIso
+                            attemptIso,
+                            succeeded = false
                         )
                         shouldRetry = true
                         break
                     }
                 } catch (ex: Exception) {
-                    val detail = "No internet connection — saved locally, will send when online"
+                    val detail = "No internet connection — saved encrypted locally, will send when online"
                     LocalDeviceStore.updateForwardedMessageStatus(
                         context = applicationContext,
                         ownerId = ownerId,
@@ -168,7 +171,8 @@ class SmsForwardWorker(
                     BridgeConfig.recordForwardResult(
                         applicationContext,
                         "Offline (${ex.javaClass.simpleName}); waiting for connection.",
-                        attemptIso
+                        attemptIso,
+                        succeeded = false
                     )
                     shouldRetry = true
                     break

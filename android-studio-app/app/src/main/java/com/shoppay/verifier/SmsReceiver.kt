@@ -38,6 +38,26 @@ class SmsReceiver : BroadcastReceiver() {
 
             val tsMillis = groupedTimestamps[sender] ?: System.currentTimeMillis()
             val localIso = DeviceTime.formatLocalIso(tsMillis)
+
+            if (isOtpOrVerificationMessage(fullBody)) {
+                val blockedRecord = ForwardedSmsRecord(
+                    id = "blk_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
+                    sender = sender,
+                    message = "[OTP / Verification code blocked and redacted]",
+                    timestampMillis = tsMillis,
+                    timestampIso = localIso,
+                    status = "Blocked",
+                    statusDetail = "OTP / verification-code message blocked locally (never forwarded)"
+                )
+                LocalDeviceStore.upsertForwardedMessage(context.applicationContext, ownerId, blockedRecord)
+                BridgeConfig.recordForwardResult(
+                    context.applicationContext,
+                    "Blocked OTP / verification code from $sender",
+                    localIso
+                )
+                continue
+            }
+
             val record = ForwardedSmsRecord(
                 id = "fwd_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
                 sender = sender,
@@ -45,16 +65,46 @@ class SmsReceiver : BroadcastReceiver() {
                 timestampMillis = tsMillis,
                 timestampIso = localIso,
                 status = "Pending",
-                statusDetail = "Saved locally — waiting for internet connection"
+                statusDetail = "Saved encrypted locally — waiting for internet connection"
             )
 
-            // Always persist locally first so messages are never lost when offline
+            // Always persist encrypted locally first so messages are never lost when offline
             LocalDeviceStore.upsertForwardedMessage(context.applicationContext, ownerId, record)
             queuedCount++
         }
 
         if (queuedCount > 0) {
             SmsForwardWorker.enqueueFlush(context.applicationContext)
+        }
+    }
+
+    companion object {
+        private val OTP_REGEX = Regex(
+            """\b(?:otp|one[- ]time\s*(?:password|pin|code|passcode)|verification\s*(?:code|pin|otp|link)|auth(?:entication|ori[sz]ation)?\s*code|security\s*code|login\s*code|sign[- ]?in\s*code|confirmation\s*code|reset\s*code|access\s*code|secret\s*code|2fa\s*code|mfa\s*code|passcode|do\s*not\s*share|never\s*share|is\s+your\s+(?:otp|verification|security|login|auth(?:entication)?|confirmation|access|one[- ]time)?\s*(?:code|pin|password)|(?:otp|verification|security|login|auth(?:entication)?|confirmation|access)\s*(?:code|pin)\s*(?:is|:)\s*[a-z0-9-]{4,10})\b""",
+            RegexOption.IGNORE_CASE
+        )
+        private val USE_CODE_REGEX = Regex(
+            """\b(?:use|enter|input)\s+(?:this\s+)?code\s*[:#-]?\s*\d{4,8}\b""",
+            RegexOption.IGNORE_CASE
+        )
+        private val CODE_WITH_EXPIRY_REGEX = Regex(
+            """\bcode\s*[:=-]\s*\d{4,8}\b""",
+            RegexOption.IGNORE_CASE
+        )
+        private val EXPIRY_REGEX = Regex(
+            """\b(?:valid|expire|min(?:ute)?s?|sec(?:ond)?s?|verify)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        fun isOtpOrVerificationMessage(message: String): Boolean {
+            val clean = message.trim()
+            if (clean.isEmpty()) return false
+            if (OTP_REGEX.containsMatchIn(clean)) return true
+            if (USE_CODE_REGEX.containsMatchIn(clean)) return true
+            if (CODE_WITH_EXPIRY_REGEX.containsMatchIn(clean) && EXPIRY_REGEX.containsMatchIn(clean)) {
+                return true
+            }
+            return false
         }
     }
 }
