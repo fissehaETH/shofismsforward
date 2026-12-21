@@ -29,7 +29,9 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
 
-        val ownerId = BridgeConfig.getUserId(context).ifEmpty { BridgeConfig.getUserEmail(context) }
+        val appContext = context.applicationContext
+        val ownerId = BridgeConfig.getUserId(appContext).ifEmpty { BridgeConfig.getUserEmail(appContext) }
+        val allowedBanks = LocalDeviceStore.loadSettings(appContext, ownerId)?.bankWhitelist.orEmpty()
         var queuedCount = 0
 
         for ((sender, bodyBuilder) in groupedBodies) {
@@ -39,20 +41,31 @@ class SmsReceiver : BroadcastReceiver() {
             val tsMillis = groupedTimestamps[sender] ?: System.currentTimeMillis()
             val localIso = DeviceTime.formatLocalIso(tsMillis)
 
+            // 1. Always block OTP and verification-code messages on the phone (never stored raw, never sent)
             if (isOtpOrVerificationMessage(fullBody)) {
                 val blockedRecord = ForwardedSmsRecord(
                     id = "blk_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
                     sender = sender,
-                    message = "[OTP / Verification code blocked and redacted]",
+                    message = appContext.getString(R.string.sms_blocked_redacted),
                     timestampMillis = tsMillis,
                     timestampIso = localIso,
                     status = "Blocked",
-                    statusDetail = "OTP / verification-code message blocked locally (never forwarded)"
+                    statusDetail = appContext.getString(R.string.sms_blocked_detail)
                 )
-                LocalDeviceStore.upsertForwardedMessage(context.applicationContext, ownerId, blockedRecord)
+                LocalDeviceStore.upsertForwardedMessage(appContext, ownerId, blockedRecord)
                 BridgeConfig.recordForwardResult(
-                    context.applicationContext,
-                    "Blocked OTP / verification code from $sender",
+                    appContext,
+                    appContext.getString(R.string.sms_blocked_log, sender),
+                    localIso
+                )
+                continue
+            }
+
+            // 2. Enforce the Allowed Banks list ON THE PHONE so personal/unapproved SMS never leave the device
+            if (!isSenderWhitelisted(sender, allowedBanks)) {
+                BridgeConfig.recordForwardResult(
+                    appContext,
+                    appContext.getString(R.string.sms_skipped_sender_log, sender),
                     localIso
                 )
                 continue
@@ -65,16 +78,16 @@ class SmsReceiver : BroadcastReceiver() {
                 timestampMillis = tsMillis,
                 timestampIso = localIso,
                 status = "Pending",
-                statusDetail = "Saved encrypted locally — waiting for internet connection"
+                statusDetail = appContext.getString(R.string.sms_saved_waiting_detail)
             )
 
             // Always persist encrypted locally first so messages are never lost when offline
-            LocalDeviceStore.upsertForwardedMessage(context.applicationContext, ownerId, record)
+            LocalDeviceStore.upsertForwardedMessage(appContext, ownerId, record)
             queuedCount++
         }
 
         if (queuedCount > 0) {
-            SmsForwardWorker.enqueueFlush(context.applicationContext)
+            SmsForwardWorker.enqueueFlush(appContext)
         }
     }
 
@@ -95,6 +108,12 @@ class SmsReceiver : BroadcastReceiver() {
             """\b(?:valid|expire|min(?:ute)?s?|sec(?:ond)?s?|verify)\b""",
             RegexOption.IGNORE_CASE
         )
+
+        fun isSenderWhitelisted(sender: String, whitelist: List<String>): Boolean {
+            val normalized = sender.trim().lowercase()
+            if (normalized.isEmpty()) return false
+            return whitelist.any { it.trim().lowercase() == normalized }
+        }
 
         fun isOtpOrVerificationMessage(message: String): Boolean {
             val clean = message.trim()

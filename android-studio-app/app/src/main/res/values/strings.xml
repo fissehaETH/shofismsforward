@@ -1,8 +1,196 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ShopPay Verifier</string>
-    <string name="sms_settings_title">Native Android SMS Bridge</string>
-    <string name="grant_permissions">Grant SMS Permissions</string>
-    <string name="battery_unrestricted">Allow Background Run</string>
-    <string name="send_test_sms">Send Test SMS</string>
+
+    <!-- Header & Navigation -->
+    <string name="header_subtitle_default">Payment alerts</string>
+    <string name="header_status_active">%1$s · Alerts active</string>
+    <string name="header_status_setup">%1$s · Setup needed</string>
+    <string name="header_refresh">Refresh</string>
+    <string name="header_settings">Settings</string>
+    <string name="header_back">Back</string>
+    <string name="header_settings_subtitle">Account &amp; language</string>
+
+    <string name="nav_live">Live</string>
+    <string name="nav_staff">Staff</string>
+    <string name="nav_rules">Rules</string>
+    <string name="nav_alerts">Alerts</string>
+
+    <!-- Auth -->
+    <string name="auth_welcome_title">Welcome back</string>
+    <string name="auth_create_title">Create shop account</string>
+    <string name="auth_subtitle">Sign in to connect this phone\'s payment texts to your staff Telegram alerts.</string>
+    <string name="auth_mode_sign_in">Sign in</string>
+    <string name="auth_mode_register">Create account</string>
+    <string name="auth_email_label">Owner email</string>
+    <string name="auth_email_hint">owner@yourshop.com</string>
+    <string name="auth_phone_label">Phone number</string>
+    <string name="auth_phone_hint">+251 9...</string>
+    <string name="auth_shop_label">Shop name</string>
+    <string name="auth_shop_hint">e.g. Bole Electronics</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_password_hint">Enter your password</string>
+    <string name="auth_error_email_password">Email and password are required.</string>
+    <string name="auth_error_phone_shop">Phone number and shop name are required.</string>
+    <string name="auth_error_sign_in">Unable to sign in. Check your internet connection.</string>
+    <string name="auth_permission_prompt">Tap Allow text access to start sending payment alerts.</string>
+
+    <!-- Live Tab -->
+    <string name="live_today_label">Total verified today</string>
+    <string name="live_amount_value">%1$s ETB</string>
+    <string name="live_status_waiting">Waiting for payment messages</string>
+    <string name="live_status_all_delivered">All alerts delivered</string>
+    <string name="live_status_pending_one">1 waiting for internet — tap to view</string>
+    <string name="live_status_pending_many">%1$d waiting for internet — tap to view</string>
+    <string name="live_status_failed_one">1 failed, tap to retry</string>
+    <string name="live_status_failed_many">%1$d failed, tap to retry</string>
+    <string name="live_staff_none">On duty: No one assigned</string>
+    <string name="live_staff_list">On duty: %1$s</string>
+    <string name="live_recent_title">Recent payments</string>
+    <string name="live_empty">No payment messages yet.</string>
+    <string name="live_tx_meta">From: %1$s · Ref: %2$s\nTime: %3$s\nStaff: %4$s\n%5$s</string>
+    <string name="live_resend_button">Send again</string>
+    <string name="live_resent_toast">Sent again to Telegram.</string>
+
+    <!-- Status Labels -->
+    <string name="status_sent">Sent</string>
+    <string name="status_pending">Waiting</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_ignored">Skipped</string>
+    <string name="status_blocked">Blocked</string>
+
+    <!-- Staff Tab -->
+    <string name="staff_add_title">Add salesperson</string>
+    <string name="staff_add_subtitle">Saved on this phone and synced automatically in the background.</string>
+    <string name="staff_name_hint">Full name</string>
+    <string name="staff_note_hint">Phone or counter note (optional)</string>
+    <string name="staff_chat_id_hint">Telegram Chat ID (numbers)</string>
+    <string name="staff_on_duty_switch">On duty now</string>
+    <string name="staff_save_button">Save salesperson</string>
+    <string name="staff_list_title">Your salespeople</string>
+    <string name="staff_empty">No salespeople added yet. Add one above.</string>
+    <string name="staff_validation_error">Enter a name and a valid numeric Telegram Chat ID.</string>
+    <string name="staff_add_error">Could not save salesperson.</string>
+    <string name="staff_chat_id_line">Chat ID: %1$s</string>
+    <string name="staff_chat_id_note_line">Chat ID: %1$s · %2$s</string>
+    <string name="staff_on_duty">On duty</string>
+    <string name="staff_off_duty">Off duty</string>
+    <string name="staff_delete">Delete</string>
+
+    <!-- Rules Tab -->
+    <string name="rules_banks_title">Allowed banks</string>
+    <string name="rules_banks_subtitle">Only texts from these bank sender IDs leave this phone and are forwarded.</string>
+    <string name="rules_bank_hint">e.g. CBE or Telebirr</string>
+    <string name="rules_add_bank">Add bank</string>
+    <string name="rules_bank_exists">\"%1$s\" is already in your list.</string>
+    <string name="rules_banks_empty">No banks added yet. Add a bank sender ID above so alerts can start.</string>
+    <string name="rules_remove">Remove</string>
+    <string name="rules_hide_balance">Hide account balance</string>
+    <string name="rules_ignore_debits">Ignore outgoing debits &amp; promos (OTPs always blocked)</string>
+    <string name="rules_test_title">Test a message</string>
+    <string name="rules_test_sender_hint">Bank sender ID (e.g. CBE)</string>
+    <string name="rules_test_message_hint">Paste a sample bank message…</string>
+    <string name="rules_test_button">Test a message</string>
+    <string name="rules_test_missing">Enter a bank sender ID and a sample message.</string>
+
+    <!-- Alerts Tab (formerly SMS Bridge) -->
+    <string name="sms_settings_title">Phone setup</string>
+    <string name="alerts_setup_subtitle">Allow this phone to read bank payment texts and send alerts automatically.</string>
+    <string name="grant_permissions">Allow text access</string>
+    <string name="battery_unrestricted">Keep running</string>
+    <string name="alerts_auto_forward">Auto-forward payment texts</string>
+    <string name="send_test_sms">Test a message</string>
+    <string name="perm_granted">Allowed</string>
+    <string name="perm_missing">Needed (tap Allow text access)</string>
+    <string name="perm_optional_missing">Optional (not enabled)</string>
+    <string name="perm_battery_ok">Always active</string>
+    <string name="perm_battery_limited">Limited (tap Keep running)</string>
+    <string name="perm_storage_protected">Protected on this phone</string>
+    <string name="perm_connection_active">Connected</string>
+    <string name="perm_connection_pending">Sign in to connect</string>
+    <string name="perm_details_format">Receive payment texts: %1$s\nRead payment texts: %2$s\nNotifications: %3$s\nStay active in background: %4$s\nSaved messages: %5$s\nConnection: %6$s</string>
+
+    <string name="alerts_health_attention">Needs attention (%1$d failed in a row)</string>
+    <string name="alerts_health_retrying">Retrying (%1$d recent issue)</string>
+    <string name="alerts_health_healthy">Working smoothly</string>
+    <string name="alerts_health_standby">Ready</string>
+    <string name="alerts_log_format">Status: %1$s\n%2$s</string>
+    <string name="alerts_log_last_event">Last update: %1$s</string>
+    <string name="alerts_log_last_delivered">Last delivered: %1$s</string>
+    <string name="alerts_no_activity">No messages sent yet.</string>
+
+    <string name="alerts_history_title">Message history</string>
+    <string name="alerts_history_summary">Waiting: %1$d · Sent: %2$d · Failed: %3$d · Blocked: %4$d</string>
+    <string name="alerts_history_oldest">Oldest waiting: %1$s</string>
+    <string name="alerts_history_retries">Retries: %1$d</string>
+    <string name="alerts_history_empty">No messages saved on this phone yet.</string>
+    <string name="alerts_retry_now">Retry now</string>
+    <string name="alerts_retry_queued">Queued to send again</string>
+    <string name="alerts_mins_ago">%1$dm ago</string>
+    <string name="alerts_hours_mins_ago">%1$dh %2$dm ago</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_account_title">Shop account</string>
+    <string name="settings_account_info">Shop: %1$s\nEmail: %2$s\nConnection: %3$s\nTelegram bot: %4$s</string>
+    <string name="settings_connected_masked">Connected (%1$s)</string>
+    <string name="settings_connected_yes">Connected</string>
+    <string name="settings_bot_missing">Not set up yet</string>
+    <string name="settings_telegram_title">Telegram alerts</string>
+    <string name="settings_test_telegram">Test Telegram</string>
+    <string name="settings_reset_connection">Reset connection</string>
+    <string name="settings_reset_success">Connection reset and synced to this phone.</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_subtitle">Choose the app language for this phone.</string>
+    <string name="settings_lang_english">English</string>
+    <string name="settings_lang_amharic">አማርኛ</string>
+    <string name="settings_sign_out">Sign out</string>
+
+    <!-- Confirmation Dialogs -->
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_delete_staff_title">Delete salesperson?</string>
+    <string name="dialog_delete_staff_message">Remove %1$s from your team? They will stop receiving payment alerts.</string>
+    <string name="dialog_delete_staff_confirm">Delete</string>
+
+    <string name="dialog_remove_bank_title">Remove allowed bank?</string>
+    <string name="dialog_remove_bank_message">Stop forwarding payment texts from %1$s?</string>
+    <string name="dialog_remove_bank_confirm">Remove</string>
+
+    <string name="dialog_reset_connection_title">Reset connection?</string>
+    <string name="dialog_reset_connection_message">This creates a new connection key and updates this phone. Any other connected phones will need to sign in again.</string>
+    <string name="dialog_reset_connection_confirm">Reset</string>
+
+    <string name="dialog_sign_out_title">Sign out?</string>
+    <string name="dialog_sign_out_message">You will stop syncing changes until you sign back in. Unsent payment texts stay safely stored on this phone.</string>
+    <string name="dialog_sign_out_confirm">Sign out</string>
+
+    <!-- Background Status & Toasts -->
+    <string name="sync_synced">Synced</string>
+    <string name="sync_in_progress">Syncing in background…</string>
+    <string name="sync_queued">Saved — will sync when online</string>
+    <string name="battery_already_active">Already set to stay active in the background.</string>
+    <string name="test_sign_in_first">Sign in first to connect this phone.</string>
+    <string name="test_saved_queued">Test message saved and queued to send.</string>
+    <string name="test_message_body">Test payment alert (%1$s)</string>
+    <string name="test_message_sender">ShopPayTest</string>
+    <string name="error_session_offline">Could not confirm your sign-in right now. Staying signed in with your saved data.</string>
+    <string name="error_network">Connection problem. Please try again.</string>
+
+    <!-- Background Receiver / Worker Messages -->
+    <string name="sms_blocked_redacted">[OTP or verification code blocked]</string>
+    <string name="sms_blocked_detail">Security code blocked on this phone (never sent)</string>
+    <string name="sms_blocked_log">Blocked a security code from %1$s</string>
+    <string name="sms_skipped_sender_log">Skipped message from unapproved sender: %1$s</string>
+    <string name="sms_saved_waiting_detail">Saved on phone — waiting for internet</string>
+    <string name="sms_waiting_signin_log">Saved on phone — sign in to finish connecting.</string>
+    <string name="sms_sent_detail">Delivered to ShopPay</string>
+    <string name="sms_sent_log">Sent alert from %1$s</string>
+    <string name="sms_notif_channel">Payment alerts</string>
+    <string name="sms_notif_title">From %1$s</string>
+    <string name="sms_notif_body">Payment alert delivered</string>
+    <string name="sms_rejected_detail">Rejected by server</string>
+    <string name="sms_retry_connection_detail">Connection problem — will retry automatically</string>
+    <string name="sms_retry_busy_detail">Server busy — retrying automatically</string>
+    <string name="sms_retry_key_detail">Waiting for updated connection — will retry automatically</string>
+    <string name="sms_offline_detail">No internet — saved on phone, will send when online</string>
+    <string name="sms_offline_log">Offline — waiting for internet connection.</string>
 </resources>

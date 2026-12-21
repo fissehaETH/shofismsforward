@@ -19,6 +19,22 @@
         android:paddingBottom="14dp"
         android:background="@color/brand_slate_900">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnHeaderBack"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:minHeight="38dp"
+            android:layout_marginEnd="10dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/header_back"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textAllCaps="false"
+            app:cornerRadius="8dp"
+            app:strokeColor="#475569"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -29,7 +45,7 @@
                 android:id="@+id/txtHeaderTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="ShopPay Verifier"
+                android:text="@string/app_name"
                 android:textColor="#FFFFFF"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -39,7 +55,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Native Bank SMS Bridge"
+                android:text="@string/header_subtitle_default"
                 android:textColor="#CBD5E1"
                 android:textSize="12sp"
                 android:maxLines="1"
@@ -50,18 +66,35 @@
             android:id="@+id/btnHeaderRefresh"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:minHeight="40dp"
-            android:paddingHorizontal="14dp"
-            android:text="Refresh"
+            android:layout_height="38dp"
+            android:minHeight="38dp"
+            android:layout_marginEnd="6dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/header_refresh"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
+            android:textAllCaps="false"
+            app:cornerRadius="8dp"
+            app:strokeColor="#475569"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnHeaderSettings"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:minHeight="38dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/header_settings"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textAllCaps="false"
             app:cornerRadius="8dp"
             app:strokeColor="#475569"
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- AUTH VIEW (Sign In / Create Account — Constant server URL, no URL field) -->
+    <!-- AUTH VIEW -->
     <ScrollView
         android:id="@+id/authContainer"
         android:layout_width="match_parent"
@@ -88,7 +121,7 @@
                     android:id="@+id/txtAuthHeading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Welcome back"
+                    android:text="@string/auth_welcome_title"
                     android:textColor="@color/text_slate_900"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -97,7 +130,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Sign in to connect this phone's bank SMS listener to your shop's Telegram alerts."
+                    android:text="@string/auth_subtitle"
                     android:textColor="@color/text_slate_600"
                     android:textSize="13sp"
                     android:lineSpacingMultiplier="1.2" />
@@ -115,8 +148,9 @@
                         android:layout_height="44dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="6dp"
-                        android:text="Sign In"
+                        android:text="@string/auth_mode_sign_in"
                         android:textSize="13sp"
+                        android:textAllCaps="false"
                         app:cornerRadius="10dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -126,8 +160,9 @@
                         android:layout_height="44dp"
                         android:layout_weight="1"
                         android:layout_marginStart="6dp"
-                        android:text="Create Account"
+                        android:text="@string/auth_mode_register"
                         android:textSize="13sp"
+                        android:textAllCaps="false"
                         app:cornerRadius="10dp"
                         app:strokeColor="@color/border_slate_300" />
                 </LinearLayout>
@@ -147,7 +182,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Owner Email"
+                    android:text="@string/auth_email_label"
                     android:textColor="@color/text_slate_900"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -157,7 +192,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="6dp"
-                    android:hint="owner@yourshop.com"
+                    android:hint="@string/auth_email_hint"
                     android:inputType="textEmailAddress"
                     android:paddingHorizontal="14dp"
                     android:background="@drawable/bg_input_field"
@@ -176,7 +211,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:text="Phone Number"
+                        android:text="@string/auth_phone_label"
                         android:textColor="@color/text_slate_900"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -186,7 +221,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="6dp"
-                        android:hint="+251 9..."
+                        android:hint="@string/auth_phone_hint"
                         android:inputType="phone"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
@@ -198,7 +233,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:text="Shop Name"
+                        android:text="@string/auth_shop_label"
                         android:textColor="@color/text_slate_900"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -208,7 +243,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="6dp"
-                        android:hint="e.g. Bole Electronics"
+                        android:hint="@string/auth_shop_hint"
                         android:inputType="textCapWords"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
@@ -221,7 +256,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Password"
+                    android:text="@string/auth_password_label"
                     android:textColor="@color/text_slate_900"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -231,7 +266,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="6dp"
-                    android:hint="Enter your password"
+                    android:hint="@string/auth_password_hint"
                     android:inputType="textPassword"
                     android:paddingHorizontal="14dp"
                     android:background="@drawable/bg_input_field"
@@ -244,8 +279,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
                     android:layout_marginTop="20dp"
-                    android:text="Sign In"
+                    android:text="@string/auth_mode_sign_in"
                     android:textSize="14sp"
+                    android:textAllCaps="false"
                     app:backgroundTint="@color/brand_teal"
                     app:cornerRadius="10dp" />
             </LinearLayout>
@@ -260,7 +296,7 @@
         android:layout_weight="1"
         android:visibility="gone">
 
-        <!-- TAB 1: LIVE TRANSACTIONS -->
+        <!-- TAB 1: LIVE PAYMENTS (Clean hero total + one plain status line) -->
         <ScrollView
             android:id="@+id/tabLive"
             android:layout_width="match_parent"
@@ -273,18 +309,17 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- KPI Summary Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card_surface"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Verified Today"
+                        android:text="@string/live_today_label"
                         android:textColor="@color/text_slate_500"
                         android:textSize="12sp" />
 
@@ -292,10 +327,19 @@
                         android:id="@+id/txtSummaryAmount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="0 ETB"
+                        android:layout_marginTop="6dp"
                         android:textColor="@color/text_slate_900"
-                        android:textSize="24sp"
+                        android:textSize="32sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtSummaryStatusLine"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/live_status_waiting"
+                        android:textColor="@color/text_slate_600"
+                        android:textSize="14sp"
                         android:textStyle="bold" />
 
                     <View
@@ -305,29 +349,10 @@
                         android:background="@color/border_slate_200" />
 
                     <TextView
-                        android:id="@+id/txtSummaryCounts"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Sent: 0 · Ignored: 0 · Failed: 0"
-                        android:textColor="@color/text_slate_600"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/txtSummaryHealth"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Delivery Success: — · Today: 0 sent / 0 failed"
-                        android:textColor="@color/text_slate_600"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <TextView
                         android:id="@+id/txtSummaryStaff"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="On-Duty: None"
+                        android:text="@string/live_staff_none"
                         android:textColor="@color/brand_teal"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -338,7 +363,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
                     android:layout_marginBottom="10dp"
-                    android:text="Recent Bank SMS Verifications"
+                    android:text="@string/live_recent_title"
                     android:textColor="@color/text_slate_900"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -351,7 +376,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 2: SALESPEOPLE -->
+        <!-- TAB 2: STAFF -->
         <ScrollView
             android:id="@+id/tabStaff"
             android:layout_width="match_parent"
@@ -375,7 +400,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Add Salesperson"
+                        android:text="@string/staff_add_title"
                         android:textColor="@color/text_slate_900"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -384,7 +409,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Saved locally on this phone and synced encrypted to Google Sheets."
+                        android:text="@string/staff_add_subtitle"
                         android:textColor="@color/text_slate_500"
                         android:textSize="12sp" />
 
@@ -393,7 +418,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="12dp"
-                        android:hint="Full Name"
+                        android:hint="@string/staff_name_hint"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
                         android:textColor="@color/text_slate_900"
@@ -405,7 +430,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="10dp"
-                        android:hint="Phone or Counter Note (optional)"
+                        android:hint="@string/staff_note_hint"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
                         android:textColor="@color/text_slate_900"
@@ -417,7 +442,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="10dp"
-                        android:hint="Telegram Chat ID (numeric)"
+                        android:hint="@string/staff_chat_id_hint"
                         android:inputType="numberSigned"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
@@ -431,7 +456,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:checked="true"
-                        android:text="On-Duty Immediately"
+                        android:text="@string/staff_on_duty_switch"
                         android:textColor="@color/text_slate_900"
                         android:textSize="14sp" />
 
@@ -440,7 +465,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="10dp"
-                        android:text="Save Salesperson"
+                        android:text="@string/staff_save_button"
+                        android:textAllCaps="false"
                         app:backgroundTint="@color/brand_teal"
                         app:cornerRadius="10dp" />
                 </LinearLayout>
@@ -450,7 +476,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
                     android:layout_marginBottom="10dp"
-                    android:text="Registered Salespeople"
+                    android:text="@string/staff_list_title"
                     android:textColor="@color/text_slate_900"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -463,7 +489,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 3: RULES & SIMULATOR -->
+        <!-- TAB 3: RULES -->
         <ScrollView
             android:id="@+id/tabRules"
             android:layout_width="match_parent"
@@ -487,7 +513,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bank Sender Whitelist"
+                        android:text="@string/rules_banks_title"
                         android:textColor="@color/text_slate_900"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -496,7 +522,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Saved encrypted in Google Sheets. Only SMS from these sender IDs are forwarded."
+                        android:text="@string/rules_banks_subtitle"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />
 
@@ -513,7 +539,7 @@
                             android:layout_height="46dp"
                             android:layout_weight="1"
                             android:layout_marginEnd="8dp"
-                            android:hint="e.g. CBE or Telebirr"
+                            android:hint="@string/rules_bank_hint"
                             android:paddingHorizontal="14dp"
                             android:background="@drawable/bg_input_field"
                             android:textColor="@color/text_slate_900"
@@ -524,7 +550,8 @@
                             android:id="@+id/btnAddBankId"
                             android:layout_width="wrap_content"
                             android:layout_height="46dp"
-                            android:text="Add ID"
+                            android:text="@string/rules_add_bank"
+                            android:textAllCaps="false"
                             app:backgroundTint="@color/brand_slate_900"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
@@ -548,7 +575,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:checked="true"
-                        android:text="Hide Account Balance"
+                        android:text="@string/rules_hide_balance"
                         android:textColor="@color/text_slate_900"
                         android:textSize="14sp" />
 
@@ -557,7 +584,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Ignore Outgoing Debits &amp; Promos (OTPs always blocked)"
+                        android:text="@string/rules_ignore_debits"
                         android:textColor="@color/text_slate_900"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -573,7 +600,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Simulate SMS Test"
+                        android:text="@string/rules_test_title"
                         android:textColor="@color/text_slate_900"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -583,7 +610,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="46dp"
                         android:layout_marginTop="10dp"
-                        android:hint="Sender ID (e.g. CBE)"
+                        android:hint="@string/rules_test_sender_hint"
                         android:paddingHorizontal="14dp"
                         android:background="@drawable/bg_input_field"
                         android:textColor="@color/text_slate_900"
@@ -595,7 +622,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:hint="Sample bank SMS text..."
+                        android:hint="@string/rules_test_message_hint"
                         android:minLines="3"
                         android:maxLines="6"
                         android:gravity="top"
@@ -610,7 +637,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="12dp"
-                        android:text="Run Pipeline Simulation"
+                        android:text="@string/rules_test_button"
+                        android:textAllCaps="false"
                         app:backgroundTint="@color/brand_teal"
                         app:cornerRadius="10dp" />
 
@@ -628,7 +656,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 4: NATIVE SMS BRIDGE & SETTINGS -->
+        <!-- TAB 4: ALERTS (Focused on phone setup & message history only) -->
         <ScrollView
             android:id="@+id/tabSms"
             android:layout_width="match_parent"
@@ -661,7 +689,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Reads incoming bank SMS natively using Android permissions and forwards automatically."
+                        android:text="@string/alerts_setup_subtitle"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />
 
@@ -690,6 +718,7 @@
                             android:layout_marginEnd="6dp"
                             android:text="@string/grant_permissions"
                             android:textSize="12sp"
+                            android:textAllCaps="false"
                             app:backgroundTint="@color/brand_teal"
                             app:cornerRadius="10dp" />
 
@@ -702,6 +731,7 @@
                             android:layout_marginStart="6dp"
                             android:text="@string/battery_unrestricted"
                             android:textSize="12sp"
+                            android:textAllCaps="false"
                             app:cornerRadius="10dp"
                             app:strokeColor="@color/border_slate_300" />
                     </LinearLayout>
@@ -711,7 +741,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Auto-Forward Incoming SMS"
+                        android:text="@string/alerts_auto_forward"
                         android:textColor="@color/text_slate_900"
                         android:textSize="14sp" />
 
@@ -722,6 +752,7 @@
                         android:layout_height="46dp"
                         android:layout_marginTop="10dp"
                         android:text="@string/send_test_sms"
+                        android:textAllCaps="false"
                         app:cornerRadius="10dp"
                         app:strokeColor="@color/border_slate_300" />
 
@@ -736,6 +767,7 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
+                <!-- Locally Stored Message History & Offline Queue -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -747,7 +779,54 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Account &amp; Telegram Bot"
+                        android:text="@string/alerts_history_title"
+                        android:textColor="@color/text_slate_900"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtForwardedQueueSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:textColor="@color/text_slate_600"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/listForwardedMessages"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- SETTINGS SCREEN (Account, Telegram, Language, Sign Out) -->
+        <ScrollView
+            android:id="@+id/tabSettings"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card_surface"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_account_title"
                         android:textColor="@color/text_slate_900"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -762,6 +841,23 @@
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp"
                         android:lineSpacingMultiplier="1.35" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card_surface"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_telegram_title"
+                        android:textColor="@color/text_slate_900"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -776,8 +872,9 @@
                             android:layout_height="46dp"
                             android:layout_weight="1"
                             android:layout_marginEnd="6dp"
-                            android:text="Ping Telegram"
+                            android:text="@string/settings_test_telegram"
                             android:textSize="12sp"
+                            android:textAllCaps="false"
                             app:cornerRadius="10dp"
                             app:strokeColor="@color/border_slate_300" />
 
@@ -788,23 +885,14 @@
                             android:layout_height="46dp"
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
-                            android:text="Rotate Key"
+                            android:text="@string/settings_reset_connection"
                             android:textSize="12sp"
+                            android:textAllCaps="false"
                             app:cornerRadius="10dp"
                             app:strokeColor="@color/border_slate_300" />
                     </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSignOut"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="10dp"
-                        android:text="Sign Out"
-                        android:textColor="@color/status_red" />
                 </LinearLayout>
 
-                <!-- Locally Stored Forwarded SMS History & Offline Queue -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -816,32 +904,75 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Forwarded SMS History"
+                        android:text="@string/settings_language_title"
                         android:textColor="@color/text_slate_900"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/txtForwardedQueueSummary"
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Encrypted on phone · Rate: — · Pending: 0 · Sent: 0 · Failed: 0 · Blocked OTP: 0"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/settings_language_subtitle"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />
 
                     <LinearLayout
-                        android:id="@+id/listForwardedMessages"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:orientation="vertical" />
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnLangEnglish"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:text="@string/settings_lang_english"
+                            android:textSize="13sp"
+                            android:textAllCaps="false"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="@color/border_slate_300" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnLangAmharic"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:text="@string/settings_lang_amharic"
+                            android:textSize="13sp"
+                            android:textAllCaps="false"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="@color/border_slate_300" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card_surface"
+                    android:padding="10dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSignOut"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:text="@string/settings_sign_out"
+                        android:textAllCaps="false"
+                        android:textColor="@color/status_red" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
 
-    <!-- BOTTOM TAB BAR (Visible when signed in; bottom inset applied in MainActivity) -->
+    <!-- BOTTOM TAB BAR -->
     <LinearLayout
         android:id="@+id/bottomTabBar"
         android:layout_width="match_parent"
@@ -868,8 +999,9 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="Live"
-                android:textSize="12sp" />
+                android:text="@string/nav_live"
+                android:textSize="12sp"
+                android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/navTabStaff"
@@ -877,8 +1009,9 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="Staff"
-                android:textSize="12sp" />
+                android:text="@string/nav_staff"
+                android:textSize="12sp"
+                android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/navTabRules"
@@ -886,8 +1019,9 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="Rules"
-                android:textSize="12sp" />
+                android:text="@string/nav_rules"
+                android:textSize="12sp"
+                android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/navTabSms"
@@ -895,8 +1029,9 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="SMS Bridge"
-                android:textSize="12sp" />
+                android:text="@string/nav_alerts"
+                android:textSize="12sp"
+                android:textAllCaps="false" />
         </LinearLayout>
     </LinearLayout>
 

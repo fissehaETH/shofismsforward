@@ -44,7 +44,7 @@ class SmsForwardWorker(
         if (!webhookUrl.startsWith("https://") || apiKey.isEmpty()) {
             BridgeConfig.recordForwardResult(
                 applicationContext,
-                "Saved locally — waiting for sign-in / webhook key to forward queued SMS.",
+                applicationContext.getString(R.string.sms_waiting_signin_log),
                 DeviceTime.nowLocalIso()
             )
             return@withContext Result.retry()
@@ -93,14 +93,14 @@ class SmsForwardWorker(
 
                     val code = conn.responseCode
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val bodyText = stream?.let {
+                    stream?.let {
                         BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).use { reader ->
                             reader.readText()
                         }
-                    }.orEmpty()
+                    }
 
                     if (code in 200..299) {
-                        val detail = "Forwarded to ShopPay (HTTP $code)"
+                        val detail = applicationContext.getString(R.string.sms_sent_detail)
                         LocalDeviceStore.updateForwardedMessageStatus(
                             context = applicationContext,
                             ownerId = ownerId,
@@ -111,14 +111,17 @@ class SmsForwardWorker(
                         )
                         BridgeConfig.recordForwardResult(
                             applicationContext,
-                            "Forwarded SMS from ${record.sender}",
+                            applicationContext.getString(R.string.sms_sent_log, record.sender),
                             attemptIso,
                             succeeded = true
                         )
-                        postStatusNotification(record.sender, "SMS forwarded to ShopPay Verifier")
+                        postStatusNotification(
+                            record.sender,
+                            applicationContext.getString(R.string.sms_notif_body)
+                        )
                         sentAnyInPass = true
                     } else if (code == 400 || code == 403 || code == 404 || code == 422) {
-                        val detail = "Rejected (HTTP $code): ${bodyText.take(120)}"
+                        val detail = applicationContext.getString(R.string.sms_rejected_detail)
                         LocalDeviceStore.updateForwardedMessageStatus(
                             context = applicationContext,
                             ownerId = ownerId,
@@ -129,7 +132,7 @@ class SmsForwardWorker(
                         )
                         BridgeConfig.recordForwardResult(
                             applicationContext,
-                            "Failed to forward SMS from ${record.sender}: HTTP $code",
+                            detail,
                             attemptIso,
                             succeeded = false
                         )
@@ -137,9 +140,9 @@ class SmsForwardWorker(
                         // 401 (key mismatch/rotating), 408, 429, 500-599 (e.g., captive portal or Telegram outage)
                         // Stay Pending so no message is ever lost!
                         val detail = when (code) {
-                            401 -> "Key mismatch (HTTP 401) — queued to retry after sync"
-                            408, 429 -> "Temporarily busy (HTTP $code) — retrying automatically"
-                            else -> "Connection/server issue (HTTP $code) — will retry automatically"
+                            401 -> applicationContext.getString(R.string.sms_retry_key_detail)
+                            408, 429 -> applicationContext.getString(R.string.sms_retry_busy_detail)
+                            else -> applicationContext.getString(R.string.sms_retry_connection_detail)
                         }
                         LocalDeviceStore.updateForwardedMessageStatus(
                             context = applicationContext,
@@ -151,15 +154,15 @@ class SmsForwardWorker(
                         )
                         BridgeConfig.recordForwardResult(
                             applicationContext,
-                            "HTTP $code; keeping message queued to retry.",
+                            detail,
                             attemptIso,
                             succeeded = false
                         )
                         shouldRetry = true
                         break
                     }
-                } catch (ex: Exception) {
-                    val detail = "No internet connection — saved encrypted locally, will send when online"
+                } catch (_: Exception) {
+                    val detail = applicationContext.getString(R.string.sms_offline_detail)
                     LocalDeviceStore.updateForwardedMessageStatus(
                         context = applicationContext,
                         ownerId = ownerId,
@@ -170,7 +173,7 @@ class SmsForwardWorker(
                     )
                     BridgeConfig.recordForwardResult(
                         applicationContext,
-                        "Offline (${ex.javaClass.simpleName}); waiting for connection.",
+                        applicationContext.getString(R.string.sms_offline_log),
                         attemptIso,
                         succeeded = false
                     )
@@ -206,14 +209,14 @@ class SmsForwardWorker(
             applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "SMS Forwarding Activity",
+            applicationContext.getString(R.string.sms_notif_channel),
             NotificationManager.IMPORTANCE_LOW
         )
         manager.createNotificationChannel(channel)
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shoppay_launcher)
-            .setContentTitle("From $sender")
+            .setContentTitle(applicationContext.getString(R.string.sms_notif_title, sender))
             .setContentText(body)
             .setAutoCancel(true)
             .build()

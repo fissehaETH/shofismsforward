@@ -107,7 +107,7 @@ object BridgeConfig {
 
     fun getLastStatus(context: Context): String =
         SecureDeviceStorage.getDecryptedString(prefs(context), KEY_LAST_STATUS)
-            ?: "No SMS forwarded yet."
+            ?: context.getString(R.string.alerts_no_activity)
 
     fun getLastAt(context: Context): String =
         prefs(context).getString(KEY_LAST_AT, "") ?: ""

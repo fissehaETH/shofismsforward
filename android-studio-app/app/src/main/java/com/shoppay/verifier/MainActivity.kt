@@ -24,15 +24,19 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -44,10 +48,11 @@ import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
 
-    private enum class Tab { LIVE, STAFF, RULES, SMS }
+    private enum class Tab { LIVE, STAFF, RULES, ALERTS, SETTINGS }
 
     private var isRegisterMode = false
     private var activeTab = Tab.LIVE
+    private var lastContentTab = Tab.LIVE
     private var suppressSwitchCallbacks = false
     private var keyboardOpen = false
 
@@ -57,8 +62,10 @@ class MainActivity : AppCompatActivity() {
     // Header & Containers
     private lateinit var rootContainer: LinearLayout
     private lateinit var topAppBar: LinearLayout
+    private lateinit var btnHeaderBack: MaterialButton
     private lateinit var txtHeaderSubtitle: TextView
     private lateinit var btnHeaderRefresh: MaterialButton
+    private lateinit var btnHeaderSettings: MaterialButton
     private lateinit var authContainer: ScrollView
     private lateinit var mainContainer: FrameLayout
     private lateinit var bottomTabBar: LinearLayout
@@ -75,11 +82,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var inputAuthPassword: EditText
     private lateinit var btnAuthSubmit: MaterialButton
 
-    // Tabs
+    // Tabs & Screens
     private lateinit var tabLive: ScrollView
     private lateinit var tabStaff: ScrollView
     private lateinit var tabRules: ScrollView
     private lateinit var tabSms: ScrollView
+    private lateinit var tabSettings: ScrollView
     private lateinit var navTabLive: MaterialButton
     private lateinit var navTabStaff: MaterialButton
     private lateinit var navTabRules: MaterialButton
@@ -87,8 +95,7 @@ class MainActivity : AppCompatActivity() {
 
     // Tab 1: Live
     private lateinit var txtSummaryAmount: TextView
-    private lateinit var txtSummaryCounts: TextView
-    private lateinit var txtSummaryHealth: TextView
+    private lateinit var txtSummaryStatusLine: TextView
     private lateinit var txtSummaryStaff: TextView
     private lateinit var listTransactions: LinearLayout
 
@@ -111,13 +118,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRunSimulation: MaterialButton
     private lateinit var txtSimResult: TextView
 
-    // Tab 4: SMS Bridge & Connection
+    // Tab 4: Alerts
     private lateinit var txtPermissionDetails: TextView
     private lateinit var txtLastForwardLog: TextView
-    private lateinit var txtAccountConnectionInfo: TextView
     private lateinit var switchForwardingEnabled: MaterialSwitch
     private lateinit var txtForwardedQueueSummary: TextView
     private lateinit var listForwardedMessages: LinearLayout
+
+    // Settings Screen
+    private lateinit var txtAccountConnectionInfo: TextView
+    private lateinit var btnLangEnglish: MaterialButton
+    private lateinit var btnLangAmharic: MaterialButton
 
     private var networkCallbackRegistered = false
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -139,7 +150,7 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            refreshSmsBridgeViews()
+            refreshAlertsViews()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,13 +166,16 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         applyWindowInsets()
         setupKeyboardAutoScroll()
+        setupBackNavigation()
         setupAuthListeners()
         setupTabListeners()
         setupStaffListeners()
         setupRulesListeners()
-        setupSmsBridgeListeners()
+        setupAlertsListeners()
+        setupSettingsListeners()
 
         updateAuthModeButtons()
+        updateLanguageButtons()
         SmsForwardWorker.ensurePeriodicFlush(this)
 
         if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
@@ -180,6 +194,19 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         unregisterNetworkCallback()
         super.onStop()
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (activeTab == Tab.SETTINGS && BridgeConfig.getAuthToken(this@MainActivity).isNotEmpty()) {
+                    switchToTab(lastContentTab)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
     }
 
     private fun registerNetworkCallback() {
@@ -214,7 +241,7 @@ class MainActivity : AppCompatActivity() {
         if (LocalDeviceStore.loadPendingForwardedMessages(this, ownerId).isNotEmpty()) {
             SmsForwardWorker.enqueueFlush(this)
         }
-        refreshSmsBridgeViews()
+        refreshAlertsViews()
         if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
             val staffPending = LocalDeviceStore.getStaffSyncMeta(this, ownerId).pendingSync
             val rulesPending = LocalDeviceStore.getRulesSyncMeta(this, ownerId).pendingSync
@@ -234,8 +261,10 @@ class MainActivity : AppCompatActivity() {
     private fun bindViews() {
         rootContainer = findViewById(R.id.rootContainer)
         topAppBar = findViewById(R.id.topAppBar)
+        btnHeaderBack = findViewById(R.id.btnHeaderBack)
         txtHeaderSubtitle = findViewById(R.id.txtHeaderSubtitle)
         btnHeaderRefresh = findViewById(R.id.btnHeaderRefresh)
+        btnHeaderSettings = findViewById(R.id.btnHeaderSettings)
         authContainer = findViewById(R.id.authContainer)
         mainContainer = findViewById(R.id.mainContainer)
         bottomTabBar = findViewById(R.id.bottomTabBar)
@@ -255,14 +284,14 @@ class MainActivity : AppCompatActivity() {
         tabStaff = findViewById(R.id.tabStaff)
         tabRules = findViewById(R.id.tabRules)
         tabSms = findViewById(R.id.tabSms)
+        tabSettings = findViewById(R.id.tabSettings)
         navTabLive = findViewById(R.id.navTabLive)
         navTabStaff = findViewById(R.id.navTabStaff)
         navTabRules = findViewById(R.id.navTabRules)
         navTabSms = findViewById(R.id.navTabSms)
 
         txtSummaryAmount = findViewById(R.id.txtSummaryAmount)
-        txtSummaryCounts = findViewById(R.id.txtSummaryCounts)
-        txtSummaryHealth = findViewById(R.id.txtSummaryHealth)
+        txtSummaryStatusLine = findViewById(R.id.txtSummaryStatusLine)
         txtSummaryStaff = findViewById(R.id.txtSummaryStaff)
         listTransactions = findViewById(R.id.listTransactions)
 
@@ -285,10 +314,13 @@ class MainActivity : AppCompatActivity() {
 
         txtPermissionDetails = findViewById(R.id.txtPermissionDetails)
         txtLastForwardLog = findViewById(R.id.txtLastForwardLog)
-        txtAccountConnectionInfo = findViewById(R.id.txtAccountConnectionInfo)
         switchForwardingEnabled = findViewById(R.id.switchForwardingEnabled)
         txtForwardedQueueSummary = findViewById(R.id.txtForwardedQueueSummary)
         listForwardedMessages = findViewById(R.id.listForwardedMessages)
+
+        txtAccountConnectionInfo = findViewById(R.id.txtAccountConnectionInfo)
+        btnLangEnglish = findViewById(R.id.btnLangEnglish)
+        btnLangAmharic = findViewById(R.id.btnLangAmharic)
     }
 
     private fun applyWindowInsets() {
@@ -317,7 +349,8 @@ class MainActivity : AppCompatActivity() {
             )
 
             val isSignedIn = BridgeConfig.getAuthToken(this).isNotEmpty()
-            bottomTabBar.visibility = if (isSignedIn && !isImeVisible) View.VISIBLE else View.GONE
+            bottomTabBar.visibility =
+                if (isSignedIn && !isImeVisible && activeTab != Tab.SETTINGS) View.VISIBLE else View.GONE
             bottomTabBar.setPadding(
                 systemBars.left,
                 0,
@@ -333,13 +366,13 @@ class MainActivity : AppCompatActivity() {
                 authPad + bottomInset
             )
 
-            val tabBottomPad = if (isImeVisible) ime.bottom + tabPad else tabPad
-            for (sv in listOf(tabLive, tabStaff, tabRules, tabSms)) {
+            val tabBottomPad = if (isImeVisible) ime.bottom + tabPad else tabPad + systemBars.bottom
+            for (sv in listOf(tabLive, tabStaff, tabRules, tabSms, tabSettings)) {
                 sv.setPadding(
                     tabPad + systemBars.left,
                     tabPad,
                     tabPad + systemBars.right,
-                    tabBottomPad
+                    if (activeTab == Tab.SETTINGS || isImeVisible) tabBottomPad else tabPad
                 )
             }
 
@@ -380,7 +413,8 @@ class MainActivity : AppCompatActivity() {
         val targetScroll = when (activeTab) {
             Tab.RULES -> tabRules
             Tab.STAFF -> tabStaff
-            Tab.SMS -> tabSms
+            Tab.ALERTS -> tabSms
+            Tab.SETTINGS -> tabSettings
             Tab.LIVE -> tabLive
         }
         val activeContainer = if (authContainer.visibility == View.VISIBLE) authContainer else targetScroll
@@ -414,8 +448,8 @@ class MainActivity : AppCompatActivity() {
             btnModeSignIn.strokeWidth = (resources.displayMetrics.density * 1).toInt()
 
             registerExtraFields.visibility = View.VISIBLE
-            txtAuthHeading.text = "Create Shop Account"
-            btnAuthSubmit.text = "Create Account"
+            txtAuthHeading.text = getString(R.string.auth_create_title)
+            btnAuthSubmit.text = getString(R.string.auth_mode_register)
         } else {
             btnModeSignIn.backgroundTintList = ColorStateList.valueOf(teal)
             btnModeSignIn.setTextColor(white)
@@ -427,8 +461,44 @@ class MainActivity : AppCompatActivity() {
             btnModeRegister.strokeWidth = (resources.displayMetrics.density * 1).toInt()
 
             registerExtraFields.visibility = View.GONE
-            txtAuthHeading.text = "Welcome back"
-            btnAuthSubmit.text = "Sign In"
+            txtAuthHeading.text = getString(R.string.auth_welcome_title)
+            btnAuthSubmit.text = getString(R.string.auth_mode_sign_in)
+        }
+    }
+
+    private fun updateLanguageButtons() {
+        val currentLocales = AppCompatDelegate.getApplicationLocales()
+        val langTag = if (!currentLocales.isEmpty) {
+            currentLocales[0]?.language ?: Locale.getDefault().language
+        } else {
+            Locale.getDefault().language
+        }
+        val isAmharic = langTag.equals("am", ignoreCase = true)
+
+        val teal = ContextCompat.getColor(this, R.color.brand_teal)
+        val white = Color.WHITE
+        val slateText = ContextCompat.getColor(this, R.color.text_slate_600)
+        val borderColor = ContextCompat.getColor(this, R.color.border_slate_300)
+        val strokePx = (resources.displayMetrics.density * 1).toInt()
+
+        if (isAmharic) {
+            btnLangAmharic.backgroundTintList = ColorStateList.valueOf(teal)
+            btnLangAmharic.setTextColor(white)
+            btnLangAmharic.strokeWidth = 0
+
+            btnLangEnglish.backgroundTintList = ColorStateList.valueOf(white)
+            btnLangEnglish.setTextColor(slateText)
+            btnLangEnglish.strokeColor = ColorStateList.valueOf(borderColor)
+            btnLangEnglish.strokeWidth = strokePx
+        } else {
+            btnLangEnglish.backgroundTintList = ColorStateList.valueOf(teal)
+            btnLangEnglish.setTextColor(white)
+            btnLangEnglish.strokeWidth = 0
+
+            btnLangAmharic.backgroundTintList = ColorStateList.valueOf(white)
+            btnLangAmharic.setTextColor(slateText)
+            btnLangAmharic.strokeColor = ColorStateList.valueOf(borderColor)
+            btnLangAmharic.strokeWidth = strokePx
         }
     }
 
@@ -451,7 +521,7 @@ class MainActivity : AppCompatActivity() {
             val serverUrl = BridgeConfig.DEFAULT_APP_URL
 
             if (email.isEmpty() || password.isEmpty()) {
-                showAuthError("Email and password are required.")
+                showAuthError(getString(R.string.auth_error_email_password))
                 return@setOnClickListener
             }
 
@@ -464,7 +534,7 @@ class MainActivity : AppCompatActivity() {
                         val phone = inputAuthPhone.text.toString().trim()
                         val shop = inputAuthShop.text.toString().trim()
                         if (phone.isEmpty() || shop.isEmpty()) {
-                            showAuthError("Phone number and shop name are required.")
+                            showAuthError(getString(R.string.auth_error_phone_shop))
                             btnAuthSubmit.isEnabled = true
                             return@launch
                         }
@@ -484,15 +554,15 @@ class MainActivity : AppCompatActivity() {
                     showMainWorkspace()
                     loadAllWorkspaceData()
                     if (!hasReceiveSmsPermission() || !hasReadSmsPermission()) {
-                        switchToTab(Tab.SMS)
+                        switchToTab(Tab.ALERTS)
                         Toast.makeText(
                             this@MainActivity,
-                            "Tap Grant SMS Permissions to start auto-forwarding.",
+                            getString(R.string.auth_permission_prompt),
                             Toast.LENGTH_LONG
                         ).show()
                     }
                 } catch (ex: Exception) {
-                    showAuthError(ex.message ?: "Unable to sign in. Check your connection.")
+                    showAuthError(ex.message ?: getString(R.string.auth_error_sign_in))
                 } finally {
                     btnAuthSubmit.isEnabled = true
                 }
@@ -502,10 +572,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupTabListeners() {
         btnHeaderRefresh.setOnClickListener { loadAllWorkspaceData() }
+        btnHeaderSettings.setOnClickListener { switchToTab(Tab.SETTINGS) }
+        btnHeaderBack.setOnClickListener { switchToTab(lastContentTab) }
         navTabLive.setOnClickListener { switchToTab(Tab.LIVE) }
         navTabStaff.setOnClickListener { switchToTab(Tab.STAFF) }
         navTabRules.setOnClickListener { switchToTab(Tab.RULES) }
-        navTabSms.setOnClickListener { switchToTab(Tab.SMS) }
+        navTabSms.setOnClickListener { switchToTab(Tab.ALERTS) }
+        txtSummaryStatusLine.setOnClickListener { switchToTab(Tab.ALERTS) }
     }
 
     private fun setupStaffListeners() {
@@ -518,20 +591,12 @@ class MainActivity : AppCompatActivity() {
             if (name.isEmpty() || !Regex("^-?\\d{5,20}$").matches(chatId)) {
                 Toast.makeText(
                     this,
-                    "Enter a valid name and numeric Telegram Chat ID.",
+                    getString(R.string.staff_validation_error),
                     Toast.LENGTH_SHORT
                 ).show()
                 return@setOnClickListener
             }
 
-            val newPerson = SalespersonItem(
-                id = "sp_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}",
-                name = name,
-                phoneNote = note,
-                telegramChatId = chatId,
-                isOnDuty = onDuty,
-                createdAt = nowIsoString()
-            )
             inputStaffName.setText("")
             inputStaffNote.setText("")
             inputStaffChatId.setText("")
@@ -588,7 +653,7 @@ class MainActivity : AppCompatActivity() {
                     ownerId = ownerId,
                     list = latestList,
                     pendingSync = !synced,
-                    statusMessage = "Synced",
+                    statusMessage = getString(R.string.sync_synced),
                     syncedAt = if (synced) nowIsoString() else null
                 )
                 if (!synced) SheetSyncWorker.enqueue(this@MainActivity)
@@ -600,7 +665,11 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         currentStaff = currentStaff.filterNot { it.id == optimisticPerson.id }
                         renderStaffList()
-                        Toast.makeText(this@MainActivity, ex.message ?: "Unable to add staff.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            this@MainActivity,
+                            ex.message ?: getString(R.string.staff_add_error),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 } else {
                     LocalDeviceStore.saveSalespeople(
@@ -608,7 +677,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId = ownerId,
                         list = nextLocal,
                         pendingSync = true,
-                        statusMessage = "Queued for background sync"
+                        statusMessage = getString(R.string.sync_queued)
                     )
                     SheetSyncWorker.enqueue(this@MainActivity)
                     renderStaffList()
@@ -648,7 +717,7 @@ class MainActivity : AppCompatActivity() {
                     ownerId = ownerId,
                     list = latestList,
                     pendingSync = !synced,
-                    statusMessage = "Synced",
+                    statusMessage = getString(R.string.sync_synced),
                     syncedAt = if (synced) nowIsoString() else null
                 )
                 if (!synced) SheetSyncWorker.enqueue(this@MainActivity)
@@ -662,7 +731,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId = ownerId,
                         list = nextLocal,
                         pendingSync = true,
-                        statusMessage = "Queued for background sync"
+                        statusMessage = getString(R.string.sync_queued)
                     )
                     SheetSyncWorker.enqueue(this@MainActivity)
                     renderStaffList()
@@ -700,7 +769,7 @@ class MainActivity : AppCompatActivity() {
                     ownerId = ownerId,
                     list = latestList,
                     pendingSync = !synced,
-                    statusMessage = "Synced",
+                    statusMessage = getString(R.string.sync_synced),
                     syncedAt = if (synced) nowIsoString() else null
                 )
                 if (!synced) SheetSyncWorker.enqueue(this@MainActivity)
@@ -714,7 +783,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId = ownerId,
                         list = remaining,
                         pendingSync = true,
-                        statusMessage = "Queued for background sync"
+                        statusMessage = getString(R.string.sync_queued)
                     )
                     SheetSyncWorker.enqueue(this@MainActivity)
                     renderStaffList()
@@ -734,7 +803,7 @@ class MainActivity : AppCompatActivity() {
             ownerId = ownerId,
             list = nextList,
             pendingSync = true,
-            statusMessage = "Syncing in background..."
+            statusMessage = getString(R.string.sync_in_progress)
         )
         renderStaffList()
 
@@ -747,7 +816,7 @@ class MainActivity : AppCompatActivity() {
                     ownerId = ownerId,
                     list = syncedList,
                     pendingSync = !synced,
-                    statusMessage = sheetMsg ?: "Synced",
+                    statusMessage = sheetMsg ?: getString(R.string.sync_synced),
                     syncedAt = if (synced) nowIsoString() else null
                 )
                 if (!synced) {
@@ -763,7 +832,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId = ownerId,
                         list = nextList,
                         pendingSync = true,
-                        statusMessage = "Queued for background sync"
+                        statusMessage = getString(R.string.sync_queued)
                     )
                     SheetSyncWorker.enqueue(this@MainActivity)
                     renderStaffList()
@@ -787,7 +856,11 @@ class MainActivity : AppCompatActivity() {
             )
             if (cleanId.isEmpty()) return@setOnClickListener
             if (settings.bankWhitelist.any { it.equals(cleanId, ignoreCase = true) }) {
-                Toast.makeText(this, "\"$cleanId\" is already whitelisted.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.rules_bank_exists, cleanId),
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@setOnClickListener
             }
 
@@ -819,7 +892,11 @@ class MainActivity : AppCompatActivity() {
             val sender = inputSimSender.text.toString().trim()
             val msg = inputSimMessage.text.toString().trim()
             if (sender.isEmpty() || msg.isEmpty()) {
-                Toast.makeText(this, "Enter sender ID and sample SMS.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.rules_test_missing),
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@setOnClickListener
             }
             val token = BridgeConfig.getAuthToken(this)
@@ -861,7 +938,7 @@ class MainActivity : AppCompatActivity() {
                 ownerId = ownerId,
                 settings = optimistic,
                 pendingSync = true,
-                statusMessage = "Syncing in background..."
+                statusMessage = getString(R.string.sync_in_progress)
             )
             renderSettingsViews()
         }
@@ -875,7 +952,7 @@ class MainActivity : AppCompatActivity() {
                     ownerId = ownerId,
                     settings = updated,
                     pendingSync = !synced,
-                    statusMessage = syncMsg ?: "Synced",
+                    statusMessage = syncMsg ?: getString(R.string.sync_synced),
                     syncedAt = if (synced) nowIsoString() else null
                 )
                 if (!synced) {
@@ -891,7 +968,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId = ownerId,
                         settings = optimistic,
                         pendingSync = true,
-                        statusMessage = "Queued for background sync"
+                        statusMessage = getString(R.string.sync_queued)
                     )
                     SheetSyncWorker.enqueue(this@MainActivity)
                     renderSettingsViews()
@@ -902,7 +979,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupSmsBridgeListeners() {
+    private fun setupAlertsListeners() {
         findViewById<MaterialButton>(R.id.btnGrantPermissions).setOnClickListener {
             requestRequiredPermissions()
         }
@@ -913,13 +990,15 @@ class MainActivity : AppCompatActivity() {
 
         switchForwardingEnabled.setOnCheckedChangeListener { _, isChecked ->
             BridgeConfig.setForwardingEnabled(this, isChecked)
-            refreshSmsBridgeViews()
+            refreshAlertsViews()
         }
 
         findViewById<MaterialButton>(R.id.btnTestForward).setOnClickListener {
             enqueueTestForward()
         }
+    }
 
+    private fun setupSettingsListeners() {
         findViewById<MaterialButton>(R.id.btnTestTelegram).setOnClickListener {
             val token = BridgeConfig.getAuthToken(this)
             val baseUrl = BridgeConfig.DEFAULT_APP_URL
@@ -934,49 +1013,81 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.btnRotateApiKey).setOnClickListener {
-            val ownerId = currentOwnerKey()
-            val token = BridgeConfig.getAuthToken(this)
-            val baseUrl = BridgeConfig.DEFAULT_APP_URL
-            lifecycleScope.launch {
-                try {
-                    val updated = ApiClient.regenerateWebhookKey(baseUrl, token)
-                    currentSettings = updated
-                    BridgeConfig.saveWebhookConfig(
-                        this@MainActivity,
-                        "$baseUrl/api/webhook/sms",
-                        updated.webhookApiKey
-                    )
-                    LocalDeviceStore.saveSettings(
-                        context = this@MainActivity,
-                        ownerId = ownerId,
-                        settings = updated,
-                        pendingSync = false,
-                        statusMessage = LocalDeviceStore.getRulesSyncMeta(this@MainActivity, ownerId).statusMessage
-                    )
-                    renderSettingsViews()
-                    refreshSmsBridgeViews()
-                    if (LocalDeviceStore.loadPendingForwardedMessages(this@MainActivity, ownerId).isNotEmpty()) {
-                        SmsForwardWorker.enqueueFlush(this@MainActivity)
-                    }
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Rotated webhook key and synced to phone.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } catch (ex: Exception) {
-                    handleApiError(ex)
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_reset_connection_title)
+                .setMessage(R.string.dialog_reset_connection_message)
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .setPositiveButton(R.string.dialog_reset_connection_confirm) { _, _ ->
+                    resetConnectionKey()
                 }
-            }
+                .show()
+        }
+
+        btnLangEnglish.setOnClickListener {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+        }
+
+        btnLangAmharic.setOnClickListener {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("am"))
         }
 
         findViewById<MaterialButton>(R.id.btnSignOut).setOnClickListener {
-            val ownerId = currentOwnerKey()
-            LocalDeviceStore.clearOwnerCache(this, ownerId)
-            BridgeConfig.clearSession(this)
-            currentSettings = null
-            currentStaff = emptyList()
-            showAuthScreen()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_sign_out_title)
+                .setMessage(R.string.dialog_sign_out_message)
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .setPositiveButton(R.string.dialog_sign_out_confirm) { _, _ ->
+                    performSignOut()
+                }
+                .show()
         }
+    }
+
+    private fun resetConnectionKey() {
+        val ownerId = currentOwnerKey()
+        val token = BridgeConfig.getAuthToken(this)
+        val baseUrl = BridgeConfig.DEFAULT_APP_URL
+        lifecycleScope.launch {
+            try {
+                val updated = ApiClient.regenerateWebhookKey(baseUrl, token)
+                currentSettings = updated
+                BridgeConfig.saveWebhookConfig(
+                    this@MainActivity,
+                    "$baseUrl/api/webhook/sms",
+                    updated.webhookApiKey
+                )
+                LocalDeviceStore.saveSettings(
+                    context = this@MainActivity,
+                    ownerId = ownerId,
+                    settings = updated,
+                    pendingSync = false,
+                    statusMessage = LocalDeviceStore.getRulesSyncMeta(this@MainActivity, ownerId).statusMessage
+                )
+                renderSettingsViews()
+                refreshAlertsViews()
+                if (LocalDeviceStore.loadPendingForwardedMessages(this@MainActivity, ownerId).isNotEmpty()) {
+                    SmsForwardWorker.enqueueFlush(this@MainActivity)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.settings_reset_success),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (ex: Exception) {
+                handleApiError(ex)
+            }
+        }
+    }
+
+    private fun performSignOut() {
+        val ownerId = currentOwnerKey()
+        LocalDeviceStore.clearOwnerCache(this, ownerId)
+        BridgeConfig.clearSession(this)
+        currentSettings = null
+        currentStaff = emptyList()
+        activeTab = Tab.LIVE
+        lastContentTab = Tab.LIVE
+        showAuthScreen()
     }
 
     private fun showAuthError(msg: String) {
@@ -988,28 +1099,36 @@ class MainActivity : AppCompatActivity() {
         authContainer.visibility = View.VISIBLE
         mainContainer.visibility = View.GONE
         bottomTabBar.visibility = View.GONE
+        btnHeaderBack.visibility = View.GONE
         btnHeaderRefresh.visibility = View.GONE
-        txtHeaderSubtitle.text = "Native Bank SMS Bridge"
+        btnHeaderSettings.visibility = View.GONE
+        txtHeaderSubtitle.text = getString(R.string.header_subtitle_default)
     }
 
     private fun showMainWorkspace() {
         authContainer.visibility = View.GONE
         mainContainer.visibility = View.VISIBLE
-        bottomTabBar.visibility = if (keyboardOpen) View.GONE else View.VISIBLE
-        btnHeaderRefresh.visibility = View.VISIBLE
-        val shop = BridgeConfig.getShopName(this).ifEmpty { BridgeConfig.getUserEmail(this) }
-        txtHeaderSubtitle.text =
-            "$shop · ${if (hasReceiveSmsPermission()) "SMS Ready" else "SMS Permission Needed"}"
         switchToTab(activeTab)
-        refreshSmsBridgeViews()
+        refreshAlertsViews()
     }
 
     private fun switchToTab(tab: Tab) {
         activeTab = tab
+        val inSettings = tab == Tab.SETTINGS
+        if (!inSettings) {
+            lastContentTab = tab
+        }
+
         tabLive.visibility = if (tab == Tab.LIVE) View.VISIBLE else View.GONE
         tabStaff.visibility = if (tab == Tab.STAFF) View.VISIBLE else View.GONE
         tabRules.visibility = if (tab == Tab.RULES) View.VISIBLE else View.GONE
-        tabSms.visibility = if (tab == Tab.SMS) View.VISIBLE else View.GONE
+        tabSms.visibility = if (tab == Tab.ALERTS) View.VISIBLE else View.GONE
+        tabSettings.visibility = if (inSettings) View.VISIBLE else View.GONE
+
+        btnHeaderBack.visibility = if (inSettings) View.VISIBLE else View.GONE
+        btnHeaderRefresh.visibility = if (inSettings) View.GONE else View.VISIBLE
+        btnHeaderSettings.visibility = if (inSettings) View.GONE else View.VISIBLE
+        bottomTabBar.visibility = if (!inSettings && !keyboardOpen) View.VISIBLE else View.GONE
 
         val activeColor = ContextCompat.getColor(this, R.color.brand_teal)
         val inactiveColor = ContextCompat.getColor(this, R.color.text_slate_500)
@@ -1018,7 +1137,7 @@ class MainActivity : AppCompatActivity() {
             navTabLive to Tab.LIVE,
             navTabStaff to Tab.STAFF,
             navTabRules to Tab.RULES,
-            navTabSms to Tab.SMS
+            navTabSms to Tab.ALERTS
         )
         for ((btn, t) in tabMap) {
             val isActive = t == tab
@@ -1026,8 +1145,31 @@ class MainActivity : AppCompatActivity() {
             btn.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
         }
 
-        if (tab == Tab.SMS) {
-            refreshSmsBridgeViews()
+        updateHeaderSubtitle()
+        if (tab == Tab.ALERTS) {
+            refreshAlertsViews()
+        } else if (inSettings) {
+            updateLanguageButtons()
+            renderSettingsViews()
+        }
+    }
+
+    private fun updateHeaderSubtitle() {
+        if (BridgeConfig.getAuthToken(this).isEmpty()) {
+            txtHeaderSubtitle.text = getString(R.string.header_subtitle_default)
+            return
+        }
+        if (activeTab == Tab.SETTINGS) {
+            txtHeaderSubtitle.text = getString(R.string.header_settings_subtitle)
+            return
+        }
+        val shop = BridgeConfig.getShopName(this).ifEmpty { BridgeConfig.getUserEmail(this) }
+        val smsReady = hasReceiveSmsPermission() && hasReadSmsPermission()
+        val configured = BridgeConfig.isConfigured(this)
+        txtHeaderSubtitle.text = if (smsReady && configured) {
+            getString(R.string.header_status_active, shop)
+        } else {
+            getString(R.string.header_status_setup, shop)
         }
     }
 
@@ -1037,7 +1179,7 @@ class MainActivity : AppCompatActivity() {
         val ownerId = currentOwnerKey()
         if (token.isEmpty()) return
 
-        // 1. Hydrate immediately from local device storage (works even offline)
+        // 1. Hydrate immediately from encrypted local storage (works offline)
         LocalDeviceStore.loadSettings(this, ownerId)?.let { localSettings ->
             currentSettings = localSettings
             renderSettingsViews()
@@ -1050,7 +1192,7 @@ class MainActivity : AppCompatActivity() {
             renderTransactions(localTx)
         }
 
-        // 2. Pull authoritative state from server / Google Sheets unless THIS device has unsynced offline edits
+        // 2. Pull latest from server / Google Sheets unless this phone has unsynced edits
         lifecycleScope.launch {
             try {
                 val rulesMeta = LocalDeviceStore.getRulesSyncMeta(this@MainActivity, ownerId)
@@ -1069,7 +1211,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId,
                         updated,
                         pendingSync = !synced,
-                        statusMessage = if (synced) "Saved on phone · Encrypted in Google Sheets" else (msg ?: "Saved locally"),
+                        statusMessage = msg ?: getString(R.string.sync_synced),
                         syncedAt = if (synced) nowIsoString() else null
                     )
                     updated
@@ -1080,7 +1222,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId,
                         remote,
                         pendingSync = false,
-                        statusMessage = "Saved on phone · Synced with Google Sheets",
+                        statusMessage = getString(R.string.sync_synced),
                         syncedAt = nowIsoString()
                     )
                     remote
@@ -1093,7 +1235,7 @@ class MainActivity : AppCompatActivity() {
                     syncedSettings.webhookApiKey
                 )
                 renderSettingsViews()
-                refreshSmsBridgeViews()
+                refreshAlertsViews()
                 if (LocalDeviceStore.loadPendingForwardedMessages(this@MainActivity, ownerId).isNotEmpty()) {
                     SmsForwardWorker.enqueueFlush(this@MainActivity)
                 }
@@ -1108,7 +1250,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId,
                         syncedList,
                         pendingSync = !synced,
-                        statusMessage = if (synced) "Saved on phone · Synced to Google Sheets" else (sheetMsg ?: "Saved locally"),
+                        statusMessage = sheetMsg ?: getString(R.string.sync_synced),
                         syncedAt = if (synced) nowIsoString() else null
                     )
                 } else {
@@ -1119,7 +1261,7 @@ class MainActivity : AppCompatActivity() {
                         ownerId,
                         remoteStaff,
                         pendingSync = false,
-                        statusMessage = "Loaded from Google Sheets · Saved on phone",
+                        statusMessage = getString(R.string.sync_synced),
                         syncedAt = nowIsoString()
                     )
                 }
@@ -1129,14 +1271,8 @@ class MainActivity : AppCompatActivity() {
                 LocalDeviceStore.saveTransactions(this@MainActivity, ownerId, txPayload)
                 renderTransactions(txPayload)
             } catch (ex: Exception) {
-                if (ex is ApiException && ex.statusCode == 401) {
+                if (!silent) {
                     handleApiError(ex)
-                } else if (!silent) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Offline mode: showing data saved on this phone.",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 }
             }
         }
@@ -1159,54 +1295,62 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun localizedTxStatus(status: String): String = when {
+        status.equals("Sent", ignoreCase = true) -> getString(R.string.status_sent)
+        status.equals("Pending", ignoreCase = true) -> getString(R.string.status_pending)
+        status.equals("Failed", ignoreCase = true) -> getString(R.string.status_failed)
+        status.equals("Blocked", ignoreCase = true) -> getString(R.string.status_blocked)
+        else -> getString(R.string.status_ignored)
+    }
+
     private fun renderTransactions(payload: TransactionsPayload) {
         val fmt = NumberFormat.getNumberInstance(Locale.US).apply {
             maximumFractionDigits = 2
         }
-        txtSummaryAmount.text =
-            "${fmt.format(payload.stats.totalVerifiedToday)} ETB (${payload.stats.verifiedCountToday})"
-        txtSummaryCounts.text =
-            "Sent: ${payload.stats.sentCount} · Ignored: ${payload.stats.ignoredCount} · Failed: ${payload.stats.failedCount}"
+        txtSummaryAmount.text = getString(R.string.live_amount_value, fmt.format(payload.stats.totalVerifiedToday))
 
         val ownerId = currentOwnerKey()
-        val localPending = LocalDeviceStore.loadPendingForwardedMessages(this, ownerId).size
-        val rate = payload.stats.deliverySuccessRate ?: run {
-            val attempted = payload.stats.sentCount + payload.stats.failedCount
-            if (attempted > 0) (payload.stats.sentCount * 100.0) / attempted else null
-        }
-        val rateLabel = if (rate == null) "—" else String.format(Locale.US, "%.1f%%", rate)
-        val healthColorRes = when {
-            rate == null -> R.color.text_slate_600
-            rate >= 95.0 -> R.color.status_green
-            rate >= 80.0 -> R.color.status_amber
-            else -> R.color.status_red
-        }
-        txtSummaryHealth.setTextColor(ContextCompat.getColor(this, healthColorRes))
-        txtSummaryHealth.text = buildString {
-            append("Delivery Success: $rateLabel · Today: ${payload.stats.todaySentCount} sent / ${payload.stats.todayFailedCount} failed")
-            if (localPending > 0) {
-                append(" · Queued on phone: $localPending")
+        val localRecords = LocalDeviceStore.loadForwardedMessages(this, ownerId)
+        val localPending = localRecords.count { it.status.equals("Pending", ignoreCase = true) }
+        val localFailed = localRecords.count { it.status.equals("Failed", ignoreCase = true) }
+        val totalFailed = maxOf(payload.stats.todayFailedCount, localFailed)
+
+        when {
+            totalFailed == 1 -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_failed_one)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.status_red))
             }
-            val lastFail = payload.stats.lastFailureAt
-            val lastOk = payload.stats.lastDeliveryAt
-            val failIsNewer = !lastFail.isNullOrBlank() && (
-                lastOk.isNullOrBlank() ||
-                    (DeviceTime.parseToMillis(lastFail) ?: 0L) > (DeviceTime.parseToMillis(lastOk) ?: 0L)
-                )
-            if (failIsNewer && !payload.stats.lastFailureReason.isNullOrBlank()) {
-                append("\nLatest issue: ${payload.stats.lastFailureReason}")
+            totalFailed > 1 -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_failed_many, totalFailed)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.status_red))
+            }
+            localPending == 1 -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_pending_one)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.status_amber))
+            }
+            localPending > 1 -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_pending_many, localPending)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.status_amber))
+            }
+            payload.stats.todaySentCount > 0 || payload.stats.sentCount > 0 -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_all_delivered)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.status_green))
+            }
+            else -> {
+                txtSummaryStatusLine.text = getString(R.string.live_status_waiting)
+                txtSummaryStatusLine.setTextColor(ContextCompat.getColor(this, R.color.text_slate_600))
             }
         }
 
         txtSummaryStaff.text = if (payload.stats.activeStaffNames.isEmpty()) {
-            "On-Duty: None assigned"
+            getString(R.string.live_staff_none)
         } else {
-            "On-Duty: ${payload.stats.activeStaffNames.joinToString(", ")}"
+            getString(R.string.live_staff_list, payload.stats.activeStaffNames.joinToString(", "))
         }
 
         listTransactions.removeAllViews()
         if (payload.transactions.isEmpty()) {
-            listTransactions.addView(makeEmptyCard("No incoming bank SMS transactions yet."))
+            listTransactions.addView(makeEmptyCard(getString(R.string.live_empty)))
             return
         }
 
@@ -1240,7 +1384,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             val statusLabel = TextView(this).apply {
-                text = tx.status
+                text = localizedTxStatus(tx.status)
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 val statusColor = when (tx.status) {
@@ -1256,7 +1400,14 @@ class MainActivity : AppCompatActivity() {
 
             val localTimeText = DeviceTime.formatDisplayDateTime(tx.timestamp)
             val meta = TextView(this).apply {
-                text = "From: ${tx.customerSender} · Ref: ${tx.referenceId}\nTime: $localTimeText\nStaff: ${tx.assignedSalespersonName} · ${tx.source}\n${tx.statusReason}"
+                text = getString(
+                    R.string.live_tx_meta,
+                    tx.customerSender,
+                    tx.referenceId,
+                    localTimeText,
+                    tx.assignedSalespersonName,
+                    tx.statusReason
+                )
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(context, R.color.text_slate_600))
                 setLineSpacing(0f, 1.25f)
@@ -1272,8 +1423,9 @@ class MainActivity : AppCompatActivity() {
                     null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle
                 ).apply {
-                    text = "Resend to Telegram"
+                    text = getString(R.string.live_resend_button)
                     textSize = 12f
+                    isAllCaps = false
                     cornerRadius = (8 * density).toInt()
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1286,7 +1438,7 @@ class MainActivity : AppCompatActivity() {
                                 ApiClient.resendTransaction(baseUrl, token, tx.id)
                                 Toast.makeText(
                                     this@MainActivity,
-                                    "Resent to Telegram.",
+                                    getString(R.string.live_resent_toast),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 loadTransactionsOnly()
@@ -1308,7 +1460,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderStaffList() {
         listStaff.removeAllViews()
         if (currentStaff.isEmpty()) {
-            listStaff.addView(makeEmptyCard("No salespeople added yet. Add one above."))
+            listStaff.addView(makeEmptyCard(getString(R.string.staff_empty)))
             return
         }
 
@@ -1334,7 +1486,11 @@ class MainActivity : AppCompatActivity() {
                 setTypeface(null, Typeface.BOLD)
             }
             val detailView = TextView(this).apply {
-                text = "Chat ID: ${person.telegramChatId}${if (person.phoneNote.isNotEmpty()) " · ${person.phoneNote}" else ""}"
+                text = if (person.phoneNote.isNotEmpty()) {
+                    getString(R.string.staff_chat_id_note_line, person.telegramChatId, person.phoneNote)
+                } else {
+                    getString(R.string.staff_chat_id_line, person.telegramChatId)
+                }
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(context, R.color.text_slate_600))
                 setPadding(0, (4 * density).toInt(), 0, (10 * density).toInt())
@@ -1345,7 +1501,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             val dutySwitch = MaterialSwitch(this).apply {
-                text = if (person.isOnDuty) "On-Duty" else "Off-Duty"
+                text = if (person.isOnDuty) {
+                    getString(R.string.staff_on_duty)
+                } else {
+                    getString(R.string.staff_off_duty)
+                }
                 isChecked = person.isOnDuty
                 setTextColor(ContextCompat.getColor(context, R.color.text_slate_900))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1359,11 +1519,19 @@ class MainActivity : AppCompatActivity() {
                 null,
                 com.google.android.material.R.attr.borderlessButtonStyle
             ).apply {
-                text = "Delete"
+                text = getString(R.string.staff_delete)
                 textSize = 12f
+                isAllCaps = false
                 setTextColor(ContextCompat.getColor(context, R.color.status_red))
                 setOnClickListener {
-                    deleteStaffOnlineOrQueue(person.id)
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle(R.string.dialog_delete_staff_title)
+                        .setMessage(getString(R.string.dialog_delete_staff_message, person.name))
+                        .setNegativeButton(R.string.dialog_cancel, null)
+                        .setPositiveButton(R.string.dialog_delete_staff_confirm) { _, _ ->
+                            deleteStaffOnlineOrQueue(person.id)
+                        }
+                        .show()
                 }
             }
 
@@ -1377,117 +1545,129 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderSettingsViews() {
-        val settings = currentSettings ?: return
-        suppressSwitchCallbacks = true
-        switchHideBalance.isChecked = settings.hideAccountBalance
-        switchIgnoreDebits.isChecked = settings.ignoreDebitsAndOtps
-        suppressSwitchCallbacks = false
+        val settings = currentSettings
+        if (settings != null) {
+            suppressSwitchCallbacks = true
+            switchHideBalance.isChecked = settings.hideAccountBalance
+            switchIgnoreDebits.isChecked = settings.ignoreDebitsAndOtps
+            suppressSwitchCallbacks = false
 
-        val density = resources.displayMetrics.density
-        listWhitelist.removeAllViews()
-        if (settings.bankWhitelist.isEmpty()) {
-            listWhitelist.addView(makeEmptyNote("No sender IDs whitelisted yet."))
-        } else {
-            for (senderId in settings.bankWhitelist) {
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    background = ContextCompat.getDrawable(context, R.drawable.bg_soft_tint)
-                    setPadding((12 * density).toInt(), (6 * density).toInt(), (8 * density).toInt(), (6 * density).toInt())
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = (8 * density).toInt() }
-                }
-                val label = TextView(this).apply {
-                    text = senderId
-                    textSize = 13f
-                    setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(context, R.color.text_slate_900))
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                val removeBtn = MaterialButton(
-                    this,
-                    null,
-                    com.google.android.material.R.attr.borderlessButtonStyle
-                ).apply {
-                    text = "Remove"
-                    textSize = 12f
-                    setTextColor(ContextCompat.getColor(context, R.color.status_red))
-                    setOnClickListener {
-                        val remaining = settings.bankWhitelist.filterNot { it == senderId }
-                        val arr = JSONArray()
-                        remaining.forEach { arr.put(it) }
-                        updateSettingsPatch(
-                            patch = JSONObject().put("bankWhitelist", arr),
-                            optimistic = settings.copy(bankWhitelist = remaining)
-                        )
+            val density = resources.displayMetrics.density
+            listWhitelist.removeAllViews()
+            if (settings.bankWhitelist.isEmpty()) {
+                listWhitelist.addView(makeEmptyNote(getString(R.string.rules_banks_empty)))
+            } else {
+                for (senderId in settings.bankWhitelist) {
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        background = ContextCompat.getDrawable(context, R.drawable.bg_soft_tint)
+                        setPadding((12 * density).toInt(), (6 * density).toInt(), (8 * density).toInt(), (6 * density).toInt())
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (8 * density).toInt() }
                     }
+                    val label = TextView(this).apply {
+                        text = senderId
+                        textSize = 13f
+                        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+                        setTextColor(ContextCompat.getColor(context, R.color.text_slate_900))
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val removeBtn = MaterialButton(
+                        this,
+                        null,
+                        com.google.android.material.R.attr.borderlessButtonStyle
+                    ).apply {
+                        text = getString(R.string.rules_remove)
+                        textSize = 12f
+                        isAllCaps = false
+                        setTextColor(ContextCompat.getColor(context, R.color.status_red))
+                        setOnClickListener {
+                            MaterialAlertDialogBuilder(this@MainActivity)
+                                .setTitle(R.string.dialog_remove_bank_title)
+                                .setMessage(getString(R.string.dialog_remove_bank_message, senderId))
+                                .setNegativeButton(R.string.dialog_cancel, null)
+                                .setPositiveButton(R.string.dialog_remove_bank_confirm) { _, _ ->
+                                    val remaining = settings.bankWhitelist.filterNot { it == senderId }
+                                    val arr = JSONArray()
+                                    remaining.forEach { arr.put(it) }
+                                    updateSettingsPatch(
+                                        patch = JSONObject().put("bankWhitelist", arr),
+                                        optimistic = settings.copy(bankWhitelist = remaining)
+                                    )
+                                }
+                                .show()
+                        }
+                    }
+                    row.addView(label)
+                    row.addView(removeBtn)
+                    listWhitelist.addView(row)
                 }
-                row.addView(label)
-                row.addView(removeBtn)
-                listWhitelist.addView(row)
             }
         }
 
-        val maskedKey = if (settings.webhookApiKey.length > 8) {
-            "••••${settings.webhookApiKey.takeLast(6)}"
+        val connectionLabel = if (settings != null && settings.webhookApiKey.length > 8) {
+            getString(R.string.settings_connected_masked, "••••${settings.webhookApiKey.takeLast(6)}")
+        } else if (BridgeConfig.isConfigured(this)) {
+            getString(R.string.settings_connected_yes)
         } else {
-            "Configured"
+            getString(R.string.perm_connection_pending)
         }
-        val botInfo = if (settings.hasBotToken) {
-            "@${settings.botUsername ?: "bot"} (${settings.botTokenMasked})"
+
+        val botInfo = if (settings != null && settings.hasBotToken) {
+            "@${settings.botUsername ?: "bot"}"
         } else {
-            "Not configured on server"
+            getString(R.string.settings_bot_missing)
         }
-        txtAccountConnectionInfo.text =
-            "Shop: ${BridgeConfig.getShopName(this)}\n" +
-                "Owner Email: ${BridgeConfig.getUserEmail(this)}\n" +
-                "Webhook Key: $maskedKey\n" +
-                "Shared Telegram Bot: $botInfo"
+
+        txtAccountConnectionInfo.text = getString(
+            R.string.settings_account_info,
+            BridgeConfig.getShopName(this),
+            BridgeConfig.getUserEmail(this),
+            connectionLabel,
+            botInfo
+        )
     }
 
-    private fun refreshSmsBridgeViews() {
-        val smsReady = hasReceiveSmsPermission() && hasReadSmsPermission()
+    private fun refreshAlertsViews() {
         val configured = BridgeConfig.isConfigured(this)
         val batteryFree = isBatteryUnrestricted()
 
         switchForwardingEnabled.isChecked = BridgeConfig.isForwardingEnabled(this)
 
-        txtPermissionDetails.text = buildString {
-            appendLine("RECEIVE_SMS: ${if (hasReceiveSmsPermission()) "Granted" else "Missing (tap Grant SMS Permissions)"}")
-            appendLine("READ_SMS: ${if (hasReadSmsPermission()) "Granted" else "Missing (tap Grant SMS Permissions)"}")
-            appendLine("Notifications: ${if (hasNotificationPermission()) "Granted" else "Optional / Missing"}")
-            appendLine("Background Battery: ${if (batteryFree) "Unrestricted" else "Restricted (tap Allow Background Run)"}")
-            appendLine("Local SMS Storage: Encrypted (Keystore AES-256)")
-            append("Webhook Linked: ${if (configured) "Active" else "Pending Sign-In"}")
-        }
+        txtPermissionDetails.text = getString(
+            R.string.perm_details_format,
+            if (hasReceiveSmsPermission()) getString(R.string.perm_granted) else getString(R.string.perm_missing),
+            if (hasReadSmsPermission()) getString(R.string.perm_granted) else getString(R.string.perm_missing),
+            if (hasNotificationPermission()) getString(R.string.perm_granted) else getString(R.string.perm_optional_missing),
+            if (batteryFree) getString(R.string.perm_battery_ok) else getString(R.string.perm_battery_limited),
+            getString(R.string.perm_storage_protected),
+            if (configured) getString(R.string.perm_connection_active) else getString(R.string.perm_connection_pending)
+        )
 
         val lastAt = BridgeConfig.getLastAt(this)
         val lastSuccessAt = BridgeConfig.getLastSuccessAt(this)
         val consecutiveFailures = BridgeConfig.getConsecutiveFailures(this)
         val healthBadge = when {
-            consecutiveFailures >= 3 -> "Attention ($consecutiveFailures failed attempts in a row)"
-            consecutiveFailures > 0 -> "Retrying ($consecutiveFailures recent failure)"
-            lastSuccessAt.isNotEmpty() -> "Healthy"
-            else -> "Standby"
+            consecutiveFailures >= 3 -> getString(R.string.alerts_health_attention, consecutiveFailures)
+            consecutiveFailures > 0 -> getString(R.string.alerts_health_retrying, consecutiveFailures)
+            lastSuccessAt.isNotEmpty() -> getString(R.string.alerts_health_healthy)
+            else -> getString(R.string.alerts_health_standby)
         }
         txtLastForwardLog.text = buildString {
-            appendLine("Delivery Health: $healthBadge")
-            append(BridgeConfig.getLastStatus(this@MainActivity))
+            append(getString(R.string.alerts_log_format, healthBadge, BridgeConfig.getLastStatus(this@MainActivity)))
             if (lastAt.isNotEmpty()) {
-                append("\nLast event: ${DeviceTime.formatDisplayDateTime(lastAt)}")
+                append("\n")
+                append(getString(R.string.alerts_log_last_event, DeviceTime.formatDisplayDateTime(lastAt)))
             }
             if (lastSuccessAt.isNotEmpty()) {
-                append("\nLast delivered: ${DeviceTime.formatDisplayDateTime(lastSuccessAt)}")
+                append("\n")
+                append(getString(R.string.alerts_log_last_delivered, DeviceTime.formatDisplayDateTime(lastSuccessAt)))
             }
         }
 
-        if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
-            val shop = BridgeConfig.getShopName(this).ifEmpty { BridgeConfig.getUserEmail(this) }
-            txtHeaderSubtitle.text =
-                "$shop · ${if (smsReady && configured) "SMS Active" else "Setup Needed"}"
-        }
-
+        updateHeaderSubtitle()
         renderForwardedMessages()
     }
 
@@ -1499,33 +1679,33 @@ class MainActivity : AppCompatActivity() {
         val sentCount = records.count { it.status.equals("Sent", ignoreCase = true) }
         val failedCount = records.count { it.status.equals("Failed", ignoreCase = true) }
         val blockedCount = records.count { it.status.equals("Blocked", ignoreCase = true) }
-        val attempted = sentCount + failedCount
-        val localRate = if (attempted > 0) {
-            String.format(Locale.US, "%.1f%%", (sentCount * 100.0) / attempted)
-        } else {
-            "—"
-        }
         val retries = records.sumOf { if (it.attempts > 1) it.attempts - 1 else 0 }
         val oldestPendingLabel = pendingRecords.minByOrNull { it.timestampMillis }?.let { oldest ->
             val mins = ((System.currentTimeMillis() - oldest.timestampMillis) / 60_000L).coerceAtLeast(0L)
-            if (mins >= 60L) "${mins / 60L}h ${mins % 60L}m ago" else "${mins}m ago"
+            if (mins >= 60L) {
+                getString(R.string.alerts_hours_mins_ago, mins / 60L, mins % 60L)
+            } else {
+                getString(R.string.alerts_mins_ago, mins)
+            }
         }
 
         txtForwardedQueueSummary.text = buildString {
-            append("Encrypted on phone · Rate: $localRate · Pending: $pendingCount · Sent: $sentCount · Failed: $failedCount · Blocked OTP: $blockedCount")
+            append(getString(R.string.alerts_history_summary, pendingCount, sentCount, failedCount, blockedCount))
             if (retries > 0 || oldestPendingLabel != null) {
                 append("\n")
-                if (oldestPendingLabel != null) append("Oldest pending: $oldestPendingLabel")
+                if (oldestPendingLabel != null) {
+                    append(getString(R.string.alerts_history_oldest, oldestPendingLabel))
+                }
                 if (oldestPendingLabel != null && retries > 0) append(" · ")
-                if (retries > 0) append("Auto-retries: $retries")
+                if (retries > 0) {
+                    append(getString(R.string.alerts_history_retries, retries))
+                }
             }
         }
 
         listForwardedMessages.removeAllViews()
         if (records.isEmpty()) {
-            listForwardedMessages.addView(
-                makeEmptyNote("No forwarded SMS messages stored on this phone yet.")
-            )
+            listForwardedMessages.addView(makeEmptyNote(getString(R.string.alerts_history_empty)))
             return
         }
 
@@ -1557,7 +1737,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             val statusText = TextView(this).apply {
-                text = rec.status
+                text = localizedTxStatus(rec.status)
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 val colorRes = when {
@@ -1609,7 +1789,7 @@ class MainActivity : AppCompatActivity() {
                     null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle
                 ).apply {
-                    text = "Retry Now"
+                    text = getString(R.string.alerts_retry_now)
                     textSize = 11f
                     isAllCaps = false
                     setTextColor(ContextCompat.getColor(context, R.color.brand_teal))
@@ -1629,7 +1809,7 @@ class MainActivity : AppCompatActivity() {
                             ownerId = ownerId,
                             id = rec.id,
                             status = "Pending",
-                            statusDetail = "Queued for retry — waiting for connection",
+                            statusDetail = getString(R.string.alerts_retry_queued),
                             lastAttemptAtIso = DeviceTime.nowLocalIso(),
                             incrementAttempts = false
                         )
@@ -1648,11 +1828,15 @@ class MainActivity : AppCompatActivity() {
         if (ex is ApiException && ex.statusCode == 401) {
             Toast.makeText(
                 this,
-                "Server could not verify your session right now. Staying signed in with local data.",
+                getString(R.string.error_session_offline),
                 Toast.LENGTH_LONG
             ).show()
         } else {
-            Toast.makeText(this, ex.message ?: "Network error", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                ex.message ?: getString(R.string.error_network),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -1709,7 +1893,11 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("BatteryLife")
     private fun requestBatteryExemption() {
         if (isBatteryUnrestricted()) {
-            Toast.makeText(this, "Battery is already unrestricted.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.battery_already_active),
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
         try {
@@ -1724,7 +1912,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun enqueueTestForward() {
         if (!BridgeConfig.isConfigured(this)) {
-            Toast.makeText(this, "Sign in first to link your webhook key.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                getString(R.string.test_sign_in_first),
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
         val tsMillis = System.currentTimeMillis()
@@ -1734,16 +1926,20 @@ class MainActivity : AppCompatActivity() {
 
         val record = ForwardedSmsRecord(
             id = "fwd_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
-            sender = "AndroidBridgeTest",
-            message = "Standalone Android SMS bridge test ($displayTime)",
+            sender = getString(R.string.test_message_sender),
+            message = getString(R.string.test_message_body, displayTime),
             timestampMillis = tsMillis,
             timestampIso = nowIso,
             status = "Pending",
-            statusDetail = "Saved locally — waiting for internet connection"
+            statusDetail = getString(R.string.sms_saved_waiting_detail)
         )
         LocalDeviceStore.upsertForwardedMessage(applicationContext, ownerId, record)
         SmsForwardWorker.enqueueFlush(applicationContext)
         renderForwardedMessages()
-        Toast.makeText(this, "Saved test SMS locally and queued to send.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            getString(R.string.test_saved_queued),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }
