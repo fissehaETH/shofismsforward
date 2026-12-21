@@ -2,6 +2,8 @@
 <resources>
     <color name="brand_teal">#0F766E</color>
     <color name="brand_teal_dark">#115E59</color>
+    <color name="brand_teal_soft">#F0FDFA</color>
+    <color name="brand_teal_border">#CCFBF1</color>
     <color name="brand_slate_900">#0F172A</color>
     <color name="surface_slate_50">#F8FAFC</color>
     <color name="surface_slate_100">#F1F5F9</color>

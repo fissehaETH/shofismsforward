@@ -92,6 +92,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navTabStaff: MaterialButton
     private lateinit var navTabRules: MaterialButton
     private lateinit var navTabSms: MaterialButton
+    private lateinit var navIndicatorLive: View
+    private lateinit var navIndicatorStaff: View
+    private lateinit var navIndicatorRules: View
+    private lateinit var navIndicatorSms: View
 
     // Tab 1: Live
     private lateinit var txtSummaryAmount: TextView
@@ -159,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
+            isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
 
@@ -289,6 +293,10 @@ class MainActivity : AppCompatActivity() {
         navTabStaff = findViewById(R.id.navTabStaff)
         navTabRules = findViewById(R.id.navTabRules)
         navTabSms = findViewById(R.id.navTabSms)
+        navIndicatorLive = findViewById(R.id.navIndicatorLive)
+        navIndicatorStaff = findViewById(R.id.navIndicatorStaff)
+        navIndicatorRules = findViewById(R.id.navIndicatorRules)
+        navIndicatorSms = findViewById(R.id.navIndicatorSms)
 
         txtSummaryAmount = findViewById(R.id.txtSummaryAmount)
         txtSummaryStatusLine = findViewById(R.id.txtSummaryStatusLine)
@@ -1134,15 +1142,16 @@ class MainActivity : AppCompatActivity() {
         val inactiveColor = ContextCompat.getColor(this, R.color.text_slate_500)
 
         val tabMap = listOf(
-            navTabLive to Tab.LIVE,
-            navTabStaff to Tab.STAFF,
-            navTabRules to Tab.RULES,
-            navTabSms to Tab.ALERTS
+            Triple(navTabLive, navIndicatorLive, Tab.LIVE),
+            Triple(navTabStaff, navIndicatorStaff, Tab.STAFF),
+            Triple(navTabRules, navIndicatorRules, Tab.RULES),
+            Triple(navTabSms, navIndicatorSms, Tab.ALERTS)
         )
-        for ((btn, t) in tabMap) {
+        for ((btn, indicator, t) in tabMap) {
             val isActive = t == tab
             btn.setTextColor(if (isActive) activeColor else inactiveColor)
             btn.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
+            indicator.visibility = if (isActive) View.VISIBLE else View.INVISIBLE
         }
 
         updateHeaderSubtitle()
@@ -1350,25 +1359,38 @@ class MainActivity : AppCompatActivity() {
 
         listTransactions.removeAllViews()
         if (payload.transactions.isEmpty()) {
+            listTransactions.background = null
             listTransactions.addView(makeEmptyCard(getString(R.string.live_empty)))
             return
         }
 
+        listTransactions.background = ContextCompat.getDrawable(this, R.drawable.bg_card_surface)
         val token = BridgeConfig.getAuthToken(this)
         val baseUrl = BridgeConfig.DEFAULT_APP_URL
         val density = resources.displayMetrics.density
         val padH = (16 * density).toInt()
         val padV = (14 * density).toInt()
+        val items = payload.transactions.take(40)
 
-        for (tx in payload.transactions.take(40)) {
-            val card = LinearLayout(this).apply {
+        for ((index, tx) in items.withIndex()) {
+            if (index > 0) {
+                val divider = View(this).apply {
+                    setBackgroundColor(ContextCompat.getColor(context, R.color.border_slate_200))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (1 * density).toInt().coerceAtLeast(1)
+                    )
+                }
+                listTransactions.addView(divider)
+            }
+
+            val rowContainer = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = ContextCompat.getDrawable(context, R.drawable.bg_card_surface)
                 setPadding(padH, padV, padH, padV)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (12 * density).toInt() }
+                )
             }
 
             val topRow = LinearLayout(this).apply {
@@ -1378,6 +1400,7 @@ class MainActivity : AppCompatActivity() {
             val title = TextView(this).apply {
                 text = "${tx.bankName.ifEmpty { tx.bankSenderId }} · ${tx.amountFormatted}"
                 textSize = 14f
+                fontFeatureSettings = "tnum"
                 setTextColor(ContextCompat.getColor(context, R.color.text_slate_900))
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -1411,11 +1434,11 @@ class MainActivity : AppCompatActivity() {
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(context, R.color.text_slate_600))
                 setLineSpacing(0f, 1.25f)
-                setPadding(0, (6 * density).toInt(), 0, 0)
+                setPadding(0, (5 * density).toInt(), 0, 0)
             }
 
-            card.addView(topRow)
-            card.addView(meta)
+            rowContainer.addView(topRow)
+            rowContainer.addView(meta)
 
             if (tx.status == "Failed" || tx.status == "Sent") {
                 val resendBtn = MaterialButton(
@@ -1427,9 +1450,12 @@ class MainActivity : AppCompatActivity() {
                     textSize = 12f
                     isAllCaps = false
                     cornerRadius = (8 * density).toInt()
+                    strokeColor = ColorStateList.valueOf(
+                        ContextCompat.getColor(context, R.color.border_slate_200)
+                    )
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
-                        (40 * density).toInt()
+                        (38 * density).toInt()
                     ).apply { topMargin = (8 * density).toInt() }
                     setOnClickListener {
                         isEnabled = false
@@ -1450,10 +1476,10 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                card.addView(resendBtn)
+                rowContainer.addView(resendBtn)
             }
 
-            listTransactions.addView(card)
+            listTransactions.addView(rowContainer)
         }
     }
 

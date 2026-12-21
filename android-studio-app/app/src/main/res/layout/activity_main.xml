@@ -17,22 +17,23 @@
         android:paddingHorizontal="18dp"
         android:paddingTop="14dp"
         android:paddingBottom="14dp"
-        android:background="@color/brand_slate_900">
+        android:background="@color/surface_slate_50">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnHeaderBack"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:minHeight="38dp"
+            android:layout_height="36dp"
+            android:minHeight="36dp"
             android:layout_marginEnd="10dp"
             android:paddingHorizontal="12dp"
             android:text="@string/header_back"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/text_slate_900"
             android:textSize="12sp"
             android:textAllCaps="false"
+            app:backgroundTint="@color/surface_slate_100"
             app:cornerRadius="8dp"
-            app:strokeColor="#475569"
+            app:strokeColor="@color/border_slate_200"
             android:visibility="gone" />
 
         <LinearLayout
@@ -46,17 +47,18 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:textColor="@color/text_slate_900"
+                android:textSize="19sp"
+                android:textStyle="bold"
+                android:letterSpacing="-0.02" />
 
             <TextView
                 android:id="@+id/txtHeaderSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:text="@string/header_subtitle_default"
-                android:textColor="#CBD5E1"
+                android:textColor="@color/text_slate_500"
                 android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -66,33 +68,40 @@
             android:id="@+id/btnHeaderRefresh"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:minHeight="38dp"
+            android:layout_height="36dp"
+            android:minHeight="36dp"
             android:layout_marginEnd="6dp"
             android:paddingHorizontal="12dp"
             android:text="@string/header_refresh"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/text_slate_900"
             android:textSize="12sp"
             android:textAllCaps="false"
+            app:backgroundTint="@color/surface_slate_100"
             app:cornerRadius="8dp"
-            app:strokeColor="#475569"
+            app:strokeColor="@color/border_slate_200"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnHeaderSettings"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:minHeight="38dp"
+            android:layout_height="36dp"
+            android:minHeight="36dp"
             android:paddingHorizontal="12dp"
             android:text="@string/header_settings"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/text_slate_900"
             android:textSize="12sp"
             android:textAllCaps="false"
+            app:backgroundTint="@color/surface_slate_100"
             app:cornerRadius="8dp"
-            app:strokeColor="#475569"
+            app:strokeColor="@color/border_slate_200"
             android:visibility="gone" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_slate_200" />
 
     <!-- AUTH VIEW -->
     <ScrollView
@@ -313,49 +322,66 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="@drawable/bg_card_surface"
-                    android:padding="20dp">
+                    android:background="@drawable/bg_card_surface">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/live_today_label"
-                        android:textColor="@color/text_slate_500"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/txtSummaryAmount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textColor="@color/text_slate_900"
-                        android:textSize="32sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/txtSummaryStatusLine"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/live_status_waiting"
-                        android:textColor="@color/text_slate_600"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:orientation="vertical"
+                        android:paddingHorizontal="20dp"
+                        android:paddingTop="20dp"
+                        android:paddingBottom="18dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/live_today_label"
+                            android:textColor="@color/text_slate_600"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/txtSummaryAmount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/text_slate_900"
+                            android:textSize="36sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="-0.02"
+                            android:fontFeatureSettings="tnum" />
+
+                        <TextView
+                            android:id="@+id/txtSummaryStatusLine"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/live_status_waiting"
+                            android:textColor="@color/text_slate_600"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
                         android:background="@color/border_slate_200" />
 
-                    <TextView
-                        android:id="@+id/txtSummaryStaff"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/live_staff_none"
-                        android:textColor="@color/brand_teal"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:layout_margin="1dp"
+                        android:background="@drawable/bg_card_footer"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="12dp">
+
+                        <TextView
+                            android:id="@+id/txtSummaryStaff"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/live_staff_none"
+                            android:textColor="@color/text_slate_600"
+                            android:textSize="13sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <TextView
@@ -552,7 +578,7 @@
                             android:layout_height="46dp"
                             android:text="@string/rules_add_bank"
                             android:textAllCaps="false"
-                            app:backgroundTint="@color/brand_slate_900"
+                            app:backgroundTint="@color/brand_teal"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
 
@@ -648,8 +674,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:padding="10dp"
-                        android:background="@drawable/bg_soft_tint"
-                        android:textColor="@color/brand_teal"
+                        android:background="@drawable/bg_teal_tint"
+                        android:textColor="@color/brand_teal_dark"
                         android:textSize="12sp"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -989,49 +1015,102 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingVertical="4dp"
-            android:paddingHorizontal="4dp">
+            android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/navTabLive"
-                style="@style/Widget.Material3.Button.TextButton"
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/nav_live"
-                android:textSize="12sp"
-                android:textAllCaps="false" />
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/navTabStaff"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/nav_staff"
-                android:textSize="12sp"
-                android:textAllCaps="false" />
+                <View
+                    android:id="@+id/navIndicatorLive"
+                    android:layout_width="40dp"
+                    android:layout_height="3dp"
+                    android:background="@color/brand_teal" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/navTabRules"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/nav_rules"
-                android:textSize="12sp"
-                android:textAllCaps="false" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/navTabLive"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="@string/nav_live"
+                    android:textSize="12sp"
+                    android:textAllCaps="false" />
+            </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/navTabSms"
-                style="@style/Widget.Material3.Button.TextButton"
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/nav_alerts"
-                android:textSize="12sp"
-                android:textAllCaps="false" />
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <View
+                    android:id="@+id/navIndicatorStaff"
+                    android:layout_width="40dp"
+                    android:layout_height="3dp"
+                    android:background="@color/brand_teal"
+                    android:visibility="invisible" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/navTabStaff"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="@string/nav_staff"
+                    android:textSize="12sp"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <View
+                    android:id="@+id/navIndicatorRules"
+                    android:layout_width="40dp"
+                    android:layout_height="3dp"
+                    android:background="@color/brand_teal"
+                    android:visibility="invisible" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/navTabRules"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="@string/nav_rules"
+                    android:textSize="12sp"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <View
+                    android:id="@+id/navIndicatorSms"
+                    android:layout_width="40dp"
+                    android:layout_height="3dp"
+                    android:background="@color/brand_teal"
+                    android:visibility="invisible" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/navTabSms"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="@string/nav_alerts"
+                    android:textSize="12sp"
+                    android:textAllCaps="false" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
