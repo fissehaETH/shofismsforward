@@ -72,7 +72,7 @@ class SmsReceiver : BroadcastReceiver() {
             }
 
             val record = ForwardedSmsRecord(
-                id = "fwd_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
+                id = LocalDeviceStore.forwardedMessageId(sender, fullBody, tsMillis),
                 sender = sender,
                 message = fullBody,
                 timestampMillis = tsMillis,
@@ -82,8 +82,9 @@ class SmsReceiver : BroadcastReceiver() {
             )
 
             // Always persist encrypted locally first so messages are never lost when offline
-            LocalDeviceStore.upsertForwardedMessage(appContext, ownerId, record)
-            queuedCount++
+            if (LocalDeviceStore.insertForwardedMessageIfAbsent(appContext, ownerId, record)) {
+                queuedCount++
+            }
         }
 
         if (queuedCount > 0) {
