@@ -2,6 +2,7 @@ package com.shoppay.verifier
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -360,6 +361,38 @@ object LocalDeviceStore {
             existing.add(0, record)
         }
         saveForwardedList(context, ownerId, existing)
+    }
+
+    /**
+     * Stable ID shared by the live SMS receiver and inbox catch-up scanner.
+     * This prevents the same SMS being queued twice by overlapping recovery paths.
+     */
+    fun forwardedMessageId(sender: String, message: String, timestampMillis: Long): String {
+        val input = "$sender\u0000$timestampMillis\u0000$message"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(Charsets.UTF_8))
+        val suffix = digest.copyOfRange(0, 8).joinToString("") { "%02x".format(it) }
+        return "fwd_${timestampMillis}_${suffix}"
+    }
+
+    @Synchronized
+    fun insertForwardedMessageIfAbsent(
+        context: Context,
+        ownerId: String,
+        record: ForwardedSmsRecord
+    ): Boolean {
+        val ownerRecords = loadForwardedMessages(context, ownerId)
+        val defaultRecords = if (ownerId.isNotBlank()) {
+            loadForwardedMessages(context, "")
+        } else {
+            emptyList()
+        }
+        if (ownerRecords.any { it.id == record.id } || defaultRecords.any { it.id == record.id }) {
+            return false
+        }
+
+        saveForwardedList(context, ownerId, ownerRecords.toMutableList().apply { add(0, record) })
+        return true
     }
 
     @Synchronized
