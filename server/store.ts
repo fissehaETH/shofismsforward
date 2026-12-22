@@ -64,6 +64,34 @@ export interface DatabaseSchema {
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'shoppay-db.json');
+const DB_BACKUP_FILE = path.join(DATA_DIR, 'shoppay-db.json.bak');
+
+function readDatabaseFile(filePath: string): DatabaseSchema | null {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as DatabaseSchema;
+    if (!parsed || !Array.isArray(parsed.owners)) return null;
+
+    if (!parsed.sharedTelegram) {
+      const legacyOwnerWithToken = parsed.owners.find((owner) =>
+        Boolean(owner.settings?.telegramBotToken?.trim())
+      );
+      parsed.sharedTelegram = {
+        telegramBotToken: legacyOwnerWithToken?.settings?.telegramBotToken?.trim() || '',
+        botUsername: legacyOwnerWithToken?.settings?.botUsername || null,
+      };
+    }
+
+    for (const owner of parsed.owners) {
+      if (owner.settings && typeof owner.settings.hideAccountBalance !== 'boolean') {
+        owner.settings.hideAccountBalance = true;
+      }
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function generateApiKey(): string {
   return `spv_${crypto.randomBytes(16).toString('hex')}`;
@@ -94,39 +122,50 @@ function persistDb(db: DatabaseSchema): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+
   const tmpFile = `${DB_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf-8');
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), {
+    encoding: 'utf-8',
+    mode: 0o600,
+  });
+
+  // Keep the last known-good database before replacing the live file. Never
+  // overwrite a valid backup with a corrupt live file.
+  if (readDatabaseFile(DB_FILE)) {
+    fs.copyFileSync(DB_FILE, DB_BACKUP_FILE);
+    try {
+      fs.chmodSync(DB_BACKUP_FILE, 0o600);
+    } catch {
+      // File permissions may not be supported by every deployment platform.
+    }
+  }
+
   fs.renameSync(tmpFile, DB_FILE);
 }
 
 export function getDb(): DatabaseSchema {
   if (cachedDb) return cachedDb;
 
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const raw = fs.readFileSync(DB_FILE, 'utf-8');
-      const parsed = JSON.parse(raw) as DatabaseSchema;
-      if (parsed && Array.isArray(parsed.owners)) {
-        if (!parsed.sharedTelegram) {
-          const legacyOwnerWithToken = parsed.owners.find((o) =>
-            Boolean(o.settings?.telegramBotToken?.trim())
-          );
-          parsed.sharedTelegram = {
-            telegramBotToken: legacyOwnerWithToken?.settings?.telegramBotToken?.trim() || '',
-            botUsername: legacyOwnerWithToken?.settings?.botUsername || null,
-          };
-        }
-        for (const owner of parsed.owners) {
-          if (owner.settings && typeof owner.settings.hideAccountBalance !== 'boolean') {
-            owner.settings.hideAccountBalance = true;
-          }
-        }
-        cachedDb = parsed;
-        return cachedDb;
-      }
-    } catch {
-      // Fall through to clean empty DB
-    }
+  const primary = readDatabaseFile(DB_FILE);
+  if (primary) {
+    cachedDb = primary;
+    return cachedDb;
+  }
+
+  const backup = readDatabaseFile(DB_BACKUP_FILE);
+  if (backup) {
+    // Restore without deleting the backup so another recovery attempt remains possible.
+    fs.copyFileSync(DB_BACKUP_FILE, DB_FILE);
+    cachedDb = backup;
+    return cachedDb;
+  }
+
+  if (fs.existsSync(DB_FILE) || fs.existsSync(DB_BACKUP_FILE)) {
+    // Fail closed instead of silently creating an empty database over damaged
+    // customer data. An operator can restore the preserved file or backup.
+    throw new Error(
+      'ShopPay database could not be read. The database and backup were preserved; restore a valid backup before restarting.'
+    );
   }
 
   cachedDb = createEmptyDatabase();
