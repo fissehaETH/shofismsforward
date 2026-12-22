@@ -108,7 +108,11 @@
     <string name="perm_storage_protected">በዚህ ስልክ የተጠበቀ</string>
     <string name="perm_connection_active">ተገናኝቷል</string>
     <string name="perm_connection_pending">ለማገናኘት ይግቡ</string>
-    <string name="perm_details_format">የክፍያ መልእክት መቀበል፡ %1$s\nየክፍያ መልእክት ማንበብ፡ %2$s\nማሳወቂያዎች፡ %3$s\nከጀርባ ንቁ መሆን፡ %4$s\nየተቀመጡ መልእክቶች፡ %5$s\nግንኙነት፡ %6$s</string>
+    <string name="perm_monitor_running">24/7 እየሰራ ነው</string>
+    <string name="perm_monitor_paused">ቆሟል</string>
+    <string name="autostart_button">ራስ-ሰር ጅምር እና ከጀርባ መቆየት ፍቀድ</string>
+    <string name="autostart_fallback_toast">ማሳወቂያ እንዳይቆም ራስ-ሰር ጅምርን ያብሩ እና ባትሪን ያልተገደበ ያድርጉ።</string>
+    <string name="perm_details_format">24/7 መቆጣጠሪያ፡ %7$s\nየክፍያ መልእክት መቀበል፡ %1$s\nየክፍያ መልእክት ማንበብ፡ %2$s\nማሳወቂያዎች፡ %3$s\nከጀርባ ንቁ መሆን፡ %4$s\nየተቀመጡ መልእክቶች፡ %5$s\nግንኙነት፡ %6$s</string>
 
     <string name="alerts_health_attention">ትኩረት ያስፈልጋል (%1$d በተከታታይ አልተሳኩም)</string>
     <string name="alerts_health_retrying">በመሞከር ላይ (%1$d የቅርብ ችግር)</string>
@@ -193,4 +197,6 @@
     <string name="sms_retry_key_detail">የዘመነ ግንኙነት በመጠባበቅ ላይ — በራስ-ሰር እንደገና ይሞከራል</string>
     <string name="sms_offline_detail">ኢንተርኔት የለም — በስልክ ተቀምጧል፣ ሲመጣ ይላካል</string>
     <string name="sms_offline_log">ኢንተርኔት የለም — ግንኙነት በመጠባበቅ ላይ።</string>
+    <string name="monitor_notif_channel">24/7 የክፍያ መቆጣጠሪያ</string>
+    <string name="monitor_notif_text">የባንክ ክፍያ መልእክቶችን 24/7 በመጠበቅ ላይ</string>
 </resources>

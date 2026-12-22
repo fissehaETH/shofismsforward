@@ -21,6 +21,7 @@ object BridgeConfig {
     private const val KEY_LAST_AT = "last_at"
     private const val KEY_LAST_SUCCESS_AT = "last_success_at"
     private const val KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
+    private const val KEY_LAST_INBOX_SCAN_AT = "last_inbox_scan_at"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -117,4 +118,11 @@ object BridgeConfig {
 
     fun getConsecutiveFailures(context: Context): Int =
         prefs(context).getInt(KEY_CONSECUTIVE_FAILURES, 0)
+
+    fun getLastInboxScanAt(context: Context): Long =
+        prefs(context).getLong(KEY_LAST_INBOX_SCAN_AT, 0L)
+
+    fun setLastInboxScanAt(context: Context, millis: Long) {
+        prefs(context).edit().putLong(KEY_LAST_INBOX_SCAN_AT, millis).apply()
+    }
 }

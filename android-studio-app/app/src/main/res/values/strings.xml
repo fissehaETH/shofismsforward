@@ -108,7 +108,11 @@
     <string name="perm_storage_protected">Protected on this phone</string>
     <string name="perm_connection_active">Connected</string>
     <string name="perm_connection_pending">Sign in to connect</string>
-    <string name="perm_details_format">Receive payment texts: %1$s\nRead payment texts: %2$s\nNotifications: %3$s\nStay active in background: %4$s\nSaved messages: %5$s\nConnection: %6$s</string>
+    <string name="perm_monitor_running">Running 24/7</string>
+    <string name="perm_monitor_paused">Paused</string>
+    <string name="autostart_button">Allow autostart &amp; lock background</string>
+    <string name="autostart_fallback_toast">Turn on Autostart and set Battery to Unrestricted so alerts never stop.</string>
+    <string name="perm_details_format">24/7 monitor: %7$s\nReceive payment texts: %1$s\nRead payment texts: %2$s\nNotifications: %3$s\nStay active in background: %4$s\nSaved messages: %5$s\nConnection: %6$s</string>
 
     <string name="alerts_health_attention">Needs attention (%1$d failed in a row)</string>
     <string name="alerts_health_retrying">Retrying (%1$d recent issue)</string>
@@ -193,4 +197,6 @@
     <string name="sms_retry_key_detail">Waiting for updated connection — will retry automatically</string>
     <string name="sms_offline_detail">No internet — saved on phone, will send when online</string>
     <string name="sms_offline_log">Offline — waiting for internet connection.</string>
+    <string name="monitor_notif_channel">24/7 payment monitor</string>
+    <string name="monitor_notif_text">Listening 24/7 for bank payment texts</string>
 </resources>

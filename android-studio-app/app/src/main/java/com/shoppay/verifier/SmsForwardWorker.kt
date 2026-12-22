@@ -36,6 +36,10 @@ class SmsForwardWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // Watchdog: keep the 24/7 foreground monitor alive and catch any missed SMS
+        MonitorService.startIfEligible(applicationContext)
+        SmsCatchUpScanner.scanAndQueueMissedSms(applicationContext)
+
         val webhookUrl = BridgeConfig.getWebhookUrl(applicationContext)
         val apiKey = BridgeConfig.getApiKey(applicationContext)
         val ownerId = BridgeConfig.getUserId(applicationContext)
@@ -215,7 +219,7 @@ class SmsForwardWorker(
         manager.createNotificationChannel(channel)
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_shoppay_launcher)
+            .setSmallIcon(R.drawable.ic_notif_shield)
             .setContentTitle(applicationContext.getString(R.string.sms_notif_title, sender))
             .setContentText(body)
             .setAutoCancel(true)

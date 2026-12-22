@@ -2,6 +2,7 @@ package com.shoppay.verifier
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -247,6 +248,7 @@ class MainActivity : AppCompatActivity() {
         }
         refreshAlertsViews()
         if (BridgeConfig.getAuthToken(this).isNotEmpty()) {
+            MonitorService.startIfEligible(this)
             val staffPending = LocalDeviceStore.getStaffSyncMeta(this, ownerId).pendingSync
             val rulesPending = LocalDeviceStore.getRulesSyncMeta(this, ownerId).pendingSync
             if (staffPending || rulesPending) {
@@ -996,8 +998,17 @@ class MainActivity : AppCompatActivity() {
             requestBatteryExemption()
         }
 
+        findViewById<MaterialButton>(R.id.btnAutostartSettings).setOnClickListener {
+            openAutostartSettings()
+        }
+
         switchForwardingEnabled.setOnCheckedChangeListener { _, isChecked ->
             BridgeConfig.setForwardingEnabled(this, isChecked)
+            if (isChecked) {
+                MonitorService.startIfEligible(this)
+            } else {
+                MonitorService.stop(this)
+            }
             refreshAlertsViews()
         }
 
@@ -1088,6 +1099,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performSignOut() {
+        MonitorService.stop(this)
         val ownerId = currentOwnerKey()
         LocalDeviceStore.clearOwnerCache(this, ownerId)
         BridgeConfig.clearSession(this)
@@ -1116,6 +1128,7 @@ class MainActivity : AppCompatActivity() {
     private fun showMainWorkspace() {
         authContainer.visibility = View.GONE
         mainContainer.visibility = View.VISIBLE
+        MonitorService.startIfEligible(this)
         switchToTab(activeTab)
         refreshAlertsViews()
     }
@@ -1669,7 +1682,8 @@ class MainActivity : AppCompatActivity() {
             if (hasNotificationPermission()) getString(R.string.perm_granted) else getString(R.string.perm_optional_missing),
             if (batteryFree) getString(R.string.perm_battery_ok) else getString(R.string.perm_battery_limited),
             getString(R.string.perm_storage_protected),
-            if (configured) getString(R.string.perm_connection_active) else getString(R.string.perm_connection_pending)
+            if (configured) getString(R.string.perm_connection_active) else getString(R.string.perm_connection_pending),
+            if (MonitorService.isRunning) getString(R.string.perm_monitor_running) else getString(R.string.perm_monitor_paused)
         )
 
         val lastAt = BridgeConfig.getLastAt(this)
@@ -1931,6 +1945,46 @@ class MainActivity : AppCompatActivity() {
                 data = Uri.parse("package:$packageName")
             }
             startActivity(intent)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun openAutostartSettings() {
+        val candidates = listOf(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.transsion.phonemanager", "com.itel.autobootmanager.activity.AutoBootMgrActivity"),
+            ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.autostart.AutoStartActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+            ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")
+        )
+        for (component in candidates) {
+            try {
+                val intent = Intent().apply {
+                    this.component = component
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Try next OEM screen
+            }
+        }
+        Toast.makeText(
+            this,
+            getString(R.string.autostart_fallback_toast),
+            Toast.LENGTH_LONG
+        ).show()
+        try {
+            val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(detailsIntent)
         } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
