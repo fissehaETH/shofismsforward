@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
-import java.util.UUID
 import kotlin.math.abs
 
 /**
@@ -43,7 +42,7 @@ object SmsCatchUpScanner {
         }
 
         val queryFrom = (lastScan - OVERLAP_WINDOW_MS).coerceAtLeast(now - 24L * 60L * 60L * 1000L)
-        val existingRecords = LocalDeviceStore.loadForwardedMessages(appContext, ownerId)
+        val existingRecords = LocalDeviceStore.loadForwardedMessages(appContext, ownerId).toMutableList()
         var maxSeenDate = lastScan
         var recoveredCount = 0
 
@@ -90,7 +89,7 @@ object SmsCatchUpScanner {
                     if (alreadySaved) continue
 
                     val record = ForwardedSmsRecord(
-                        id = "fwd_${tsMillis}_${UUID.randomUUID().toString().take(8)}",
+                        id = LocalDeviceStore.forwardedMessageId(sender, body, tsMillis),
                         sender = sender,
                         message = body,
                         timestampMillis = tsMillis,
@@ -98,8 +97,10 @@ object SmsCatchUpScanner {
                         status = "Pending",
                         statusDetail = appContext.getString(R.string.sms_saved_waiting_detail)
                     )
-                    LocalDeviceStore.upsertForwardedMessage(appContext, ownerId, record)
-                    recoveredCount++
+                    if (LocalDeviceStore.insertForwardedMessageIfAbsent(appContext, ownerId, record)) {
+                        existingRecords.add(record)
+                        recoveredCount++
+                    }
                 }
             }
 
